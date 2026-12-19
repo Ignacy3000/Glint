@@ -72,7 +72,7 @@ where
             loop {
                 let mut st = listener.GetAccessStatus().map(status_name).unwrap_or("unspecified").to_string();
                 if st == "unspecified" {
-                    st = match listener.RequestAccessAsync().and_then(|op| op.get()) {
+                    st = match listener.RequestAccessAsync().and_then(|op| op.join()) {
                         Ok(s) => status_name(s).to_string(),
                         Err(e) => format!("error: {}", e.message()),
                     };
@@ -90,7 +90,7 @@ where
 
             // 2. powiadomienia, które już są w Centrum, nie są nowe
             let mut seen: HashSet<u32> = HashSet::new();
-            if let Ok(list) = listener.GetNotificationsAsync(NotificationKinds::Toast).and_then(|op| op.get()) {
+            if let Ok(list) = listener.GetNotificationsAsync(NotificationKinds::Toast).and_then(|op| op.join()) {
                 for i in 0..list.Size().unwrap_or(0) {
                     if let Ok(id) = list.GetAt(i).and_then(|n| n.Id()) {
                         seen.insert(id);
@@ -102,7 +102,7 @@ where
             let mut errors = 0u32;
             loop {
                 thread::sleep(Duration::from_millis(700));
-                let list = match listener.GetNotificationsAsync(NotificationKinds::Toast).and_then(|op| op.get()) {
+                let list = match listener.GetNotificationsAsync(NotificationKinds::Toast).and_then(|op| op.join()) {
                     Ok(l) => {
                         if errors > 0 {
                             errors = 0;
@@ -192,14 +192,14 @@ fn read<L: Fn(&str) -> bool>(n: &UserNotification, want_logo: &L) -> Option<Raw>
 }
 
 fn read_logo(info: &windows::ApplicationModel::AppInfo) -> windows::core::Result<Vec<u8>> {
-    let stream = info.DisplayInfo()?.GetLogo(Size { Width: 64.0, Height: 64.0 })?.OpenReadAsync()?.get()?;
+    let stream = info.DisplayInfo()?.GetLogo(Size { Width: 64.0, Height: 64.0 })?.OpenReadAsync()?.join()?;
     let size = stream.Size()? as u32;
     if size == 0 || size > 2_000_000 {
         return Err(windows::core::Error::from_hresult(windows::core::HRESULT(-1)));
     }
     let input: IInputStream = stream.cast()?;
     let reader = DataReader::CreateDataReader(&input)?;
-    let got = reader.LoadAsync(size)?.get()?;
+    let got = reader.LoadAsync(size)?.join()?;
     let mut buf = vec![0u8; got as usize];
     reader.ReadBytes(&mut buf)?;
     Ok(buf)
