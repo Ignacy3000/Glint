@@ -43,6 +43,8 @@ const ICO = {
   moon: I('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
   update: I('<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/><path d="M12 8v5l3 2"/>'),
   download: I('<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>'),
+  image: I('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>'),
+  undo: I('<path d="M4 8h10a6 6 0 0 1 0 12H8"/><path d="M8 4L4 8l4 4"/>'),
   power: I('<path d="M12 3v8"/><path d="M6.3 7a8 8 0 1 0 11.4 0"/>'),
 };
 
@@ -210,7 +212,7 @@ function vApps() {
   const list = apps.filter((a) => !q || a.name.toLowerCase().includes(q));
   return `
   <div class="view-head">
-    <div><h1>Aplikacje</h1><div class="sub">Wybierz, które powiadomienia pokazuje Glint, i nadaj każdej aplikacji dźwięk i kolor.</div></div>
+    <div><h1>Aplikacje</h1><div class="sub">Wybierz, które powiadomienia pokazuje Glint, i nadaj każdej aplikacji dźwięk, kolor i ikonę (kliknij ikonę albo upuść na nią obraz).</div></div>
     <div class="spacer"></div>
     <div class="search">${ICO.search}<input class="input" id="appSearch" type="search" placeholder="Szukaj aplikacji" value="${esc(appQuery)}"></div>
   </div>
@@ -218,7 +220,10 @@ function vApps() {
   <div class="app-list stagger">
     ${list.map((a, i) => `
       <div class="card app-row ${a.enabled ? "" : "off"}" style="--i:${Math.min(i, 12)};--c:${esc(a.color || "var(--acc)")}">
-        <div class="gn-ico">${a.logo ? `<img src="${esc(a.logo)}" alt="">` : esc(UI.initials(a.name))}</div>
+        <div class="app-ico-wrap">
+          <button class="gn-ico app-ico" data-icon="${esc(a.aumid)}" title="Zmień ikonę – kliknij albo upuść tu obraz">${(a.custom_logo || a.logo) ? `<img src="${esc(a.custom_logo || a.logo)}" alt="">` : esc(UI.initials(a.name))}<span class="ico-edit">${ICO.image}</span></button>
+          ${a.custom_logo ? `<button class="ico-reset" data-icon-reset="${esc(a.aumid)}" title="Przywróć oryginalną ikonę">${ICO.undo}</button>` : ""}
+        </div>
         <div class="nm"><b>${esc(a.name)}</b><small>${a.count} ${a.count === 1 ? "powiadomienie" : "powiadomień"} · ostatnio ${fmtAgo(a.last_seen)}</small></div>
         ${sel(a)}
         <label class="color" title="Kolor akcentu"><input type="color" data-app-color="${esc(a.aumid)}" value="${esc(/^#[0-9a-f]{6}$/i.test(a.color) ? a.color : "#e11d48")}"><span></span></label>
@@ -339,7 +344,7 @@ function vHistory() {
     if (day !== last) { html += `<div class="group-h">${esc(day)}</div>`; last = day; }
     const d = new Date(n.at);
     html += `<div class="hist-row ${n.quiet ? "quiet" : ""}" data-hopen="${esc(n.key)}" style="--c:${esc(n.color || "var(--acc)")};--i:${Math.min(i, 14)}">
-      <div class="gn-ico sm">${n.logo ? `<img src="${esc(n.logo)}" alt="">` : esc(UI.initials(n.app))}</div>
+      <div class="gn-ico sm">${(() => { const ap = apps.find((a) => a.aumid === n.aumid); const lg = (ap && ap.custom_logo) || n.logo; return lg ? `<img src="${esc(lg)}" alt="">` : esc(UI.initials(n.app)); })()}</div>
       <div class="nm"><div class="meta"><span>${esc(n.app)}</span> · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}${n.quiet ? ` · <em>${ICO.moon} w ciszy</em>` : ""}</div>
         <b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ""}</div>
       <button class="btn ghost icon-btn" data-hdel="${esc(n.key)}" title="Usuń">${ICO.trash}</button>
@@ -444,6 +449,61 @@ async function loadState() {
   verLabel();
 }
 
+
+// ───────── własne ikony ─────────
+const iconInput = Object.assign(document.createElement("input"), { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/bmp" });
+let iconTarget = "";
+iconInput.onchange = () => { const f = iconInput.files[0]; iconInput.value = ""; if (f && iconTarget) setIcon(iconTarget, f); };
+
+/** obraz → kwadrat 128×128 PNG (wycięty ze środka), jako data URL */
+async function toIcon(file) {
+  if (!file.type.startsWith("image/")) throw new Error("To nie jest obraz");
+  if (file.size > 15 * 1024 * 1024) throw new Error("Obraz jest za duży (max 15 MB)");
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth || 128, h = img.naturalHeight || 128, side = Math.min(w, h);
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    g.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 128, 128);
+    return c.toDataURL("image/png");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function setIcon(aumid, file) {
+  try {
+    const data = await toIcon(file);
+    await api("set_app_icon", { aumid, data });
+    const a = apps.find((x) => x.aumid === aumid);
+    if (a) a.custom_logo = data;
+    render();
+    snack(`Nowa ikona: ${a ? a.name : "aplikacja"}`);
+  } catch (err) {
+    snack(err && err.message ? err.message : String(err));
+  }
+}
+
+document.addEventListener("dragover", (e) => {
+  const row = e.target.closest && e.target.closest(".app-row");
+  $$(".app-row.drop").forEach((r) => r !== row && r.classList.remove("drop"));
+  if (row) { e.preventDefault(); row.classList.add("drop"); }
+});
+document.addEventListener("dragleave", (e) => { const row = e.target.closest && e.target.closest(".app-row"); if (row && !row.contains(e.relatedTarget)) row.classList.remove("drop"); });
+document.addEventListener("drop", (e) => {
+  const row = e.target.closest && e.target.closest(".app-row");
+  e.preventDefault();
+  $$(".app-row.drop").forEach((r) => r.classList.remove("drop"));
+  const f = e.dataTransfer && e.dataTransfer.files[0];
+  const btn = row && row.querySelector("[data-icon]");
+  if (f && btn) setIcon(btn.dataset.icon, f);
+});
+
 // ───────── zdarzenia ─────────
 document.addEventListener("change", (e) => {
   const t = e.target;
@@ -515,6 +575,17 @@ document.addEventListener("click", async (e) => {
       const s = await api("import_sound");
       if (s) { sounds.push(s); render(); snack(`Dodano „${s.name}”`); }
     } catch (err) { snack(String(err)); }
+    return;
+  }
+  const ic = t.closest("[data-icon]");
+  if (ic) { iconTarget = ic.dataset.icon; iconInput.click(); return; }
+  const ir = t.closest("[data-icon-reset]");
+  if (ir) {
+    await api("set_app_icon", { aumid: ir.dataset.iconReset, data: "" });
+    const a = apps.find((x) => x.aumid === ir.dataset.iconReset);
+    if (a) a.custom_logo = "";
+    render();
+    snack("Przywrócono oryginalną ikonę");
     return;
   }
   const fg = t.closest("[data-app-forget]");

@@ -124,6 +124,8 @@ pub struct AppRule {
     pub color: String,
     /// ikona aplikacji jako data:image/png;base64,…
     pub logo: String,
+    /// własna ikona przesłana przez użytkownika (ma pierwszeństwo przed `logo`)
+    pub custom_logo: String,
     /// ostatnie powiadomienie (ms od 1970)
     pub last_seen: i64,
     pub count: u64,

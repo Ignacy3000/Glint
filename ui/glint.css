@@ -54,6 +54,17 @@ body.calm .stagger > *, body.calm .view.enter { animation: none; }
 .app-row .nm b { display: block; font: 650 15px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app-row .nm small { color: var(--muted); }
 .app-row.off { opacity: .55; }
+.app-ico-wrap { position: relative; flex: none; }
+.app-ico { border: 0; padding: 0; cursor: pointer; transition: transform .35s var(--spring), box-shadow .3s; }
+.app-ico:hover { transform: scale(1.08); }
+.app-ico .ico-edit { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 6, 14, .6); color: white; opacity: 0; transition: opacity .2s; border-radius: inherit; }
+.app-ico .ico-edit svg { width: 18px; height: 18px; }
+.app-ico:hover .ico-edit, .app-row.drop .ico-edit { opacity: 1; }
+.app-row.drop { border-color: var(--acc-hot); box-shadow: 0 0 0 2px rgba(var(--hot-rgb), .35), var(--glow); }
+.app-row.drop .app-ico { transform: scale(1.12); }
+.ico-reset { position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--bg); background: var(--grad); color: white; display: grid; place-items: center; cursor: pointer; padding: 0; transition: transform .3s var(--spring); }
+.ico-reset svg { width: 10px; height: 10px; }
+.ico-reset:hover { transform: scale(1.15) rotate(-30deg); }
 .app-row.off .gn-ico { filter: grayscale(.8); }
 .color { position: relative; width: 30px; height: 30px; flex: none; cursor: pointer; }
 .color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

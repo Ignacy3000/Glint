@@ -138,7 +138,7 @@ fn incoming(app: &AppHandle, mut n: Notice, logo: Option<Vec<u8>>, test: bool) {
                 r.last_seen = n.at;
                 r.count += 1;
             }
-            n.logo = r.logo.clone();
+            n.logo = if r.custom_logo.is_empty() { r.logo.clone() } else { r.custom_logo.clone() };
             n.color = if r.color.is_empty() { brand_color(&r.name, &r.aumid) } else { r.color.clone() };
         }
         let rule = db.apps[idx].clone();
@@ -475,6 +475,23 @@ fn save_app(app: AppHandle, st: State<'_, AppState>, aumid: String, enabled: boo
     let _ = app.emit_to("main", "apps-changed", ());
 }
 
+/// Własna ikona aplikacji (data:image/png;base64,… przygotowana w oknie ustawień); pusta = przywróć oryginalną.
+#[tauri::command]
+fn set_app_icon(app: AppHandle, st: State<'_, AppState>, aumid: String, data: String) -> Result<(), String> {
+    if !data.is_empty() && (!data.starts_with("data:image/") || data.len() > 400_000) {
+        return Err("Ten obraz się nie nadaje – wybierz PNG, JPG, WEBP, GIF albo SVG".into());
+    }
+    let mut db = st.db.lock().unwrap();
+    let Some(r) = db.apps.iter_mut().find(|a| a.aumid == aumid) else {
+        return Err("Nie znaleziono aplikacji".into());
+    };
+    r.custom_logo = data;
+    st.save(&db);
+    drop(db);
+    let _ = app.emit_to("main", "apps-changed", ());
+    Ok(())
+}
+
 #[tauri::command]
 fn forget_app(app: AppHandle, st: State<'_, AppState>, aumid: String) {
     let mut db = st.db.lock().unwrap();
@@ -793,6 +810,7 @@ pub fn run() {
             save_settings,
             save_app,
             forget_app,
+            set_app_icon,
             history,
             clear_history,
             delete_history,

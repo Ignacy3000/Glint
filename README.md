@@ -9,7 +9,7 @@ Własne, szklane powiadomienia dla Windowsa. Glint wyłapuje powiadomienia z Wha
 | **Szklane okienka** | Półprzezroczyste karty z kolorową poświatą, płynnie pojawiają się i znikają. Najechanie myszką zatrzymuje odliczanie |
 | **Paczka** | Kilka powiadomień naraz łączy się w jedną paczkę. Kliknij ją, rozwiń listę i wybierz, które otworzyć |
 | **Kliknięcie otwiera aplikację** | WhatsApp, Discord i inne otwierają się jednym kliknięciem, a powiadomienie znika też z Centrum powiadomień |
-| **Aplikacje** | Lista wykrytych aplikacji: włącz/wyłącz, osobny dźwięk i kolor akcentu dla każdej |
+| **Aplikacje** | Lista wykrytych aplikacji: włącz/wyłącz, osobny dźwięk, kolor akcentu i własna ikona (kliknij ikonę albo upuść na nią obraz) |
 | **Wygląd** | 10 motywów z Ferrnote, kolor karty z aplikacji albo motywu, róg ekranu, rozmiar, czas, krycie szkła, od ilu łączyć w paczkę |
 | **Dźwięki** | 6 wbudowanych (Glint, Kropla, Bąbelek, Dzwoneczek, Kryształ, Iskra) i Twoje pliki mp3, wav, ogg, flac |
 | **Nie przeszkadzać** | Ręcznie, w stałych godzinach (np. 22:00–7:00) i automatycznie podczas gry albo filmu na pełnym ekranie |
