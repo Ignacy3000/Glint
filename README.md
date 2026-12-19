@@ -20,9 +20,13 @@ Glint działa w zasobniku obok zegara. Lewy klik otwiera ustawienia, prawy klik 
 
 ## Instalacja
 
-1. Pobierz `Glint-Setup-x.y.z.exe` z zakładki **Releases** (albo z **Actions → ostatni build → Glint-windows**).
+1. Pobierz instalator: **[Glint-Setup.exe](https://github.com/Ignacy3000/Glint/releases/latest/download/Glint-Setup.exe)** (zawsze najnowsza wersja).
 2. SmartScreen może ostrzec, bo plik nie ma płatnego podpisu: **Więcej informacji → Uruchom mimo to**.
 3. Instalator nie wymaga administratora (instaluje do `%LOCALAPPDATA%\Programs\Glint`).
+
+## Aktualizacje
+
+Glint sam sprawdza GitHuba (przy starcie i co 6 godzin). Gdy jest nowa wersja, pobiera `Glint.exe` z ostatniego wydania, sprawdza sumę SHA-256, podmienia plik i uruchamia się ponownie w tle. Można to wyłączyć i sprawdzać ręcznie w **Ogólne → Aktualizacje**.
 
 ## Pierwsze uruchomienie
 
@@ -44,12 +48,13 @@ Dane: `%APPDATA%\pl.glint.app\` (`glint.json` – ustawienia i aplikacje, `histo
 cargo build --release
 ```
 
-Na GitHubie każdy push buduje instalator (`.github/workflows/release.yml`). Nowe wydanie: podnieś wersję w `tauri.conf.json` i `Cargo.toml`, a potem wypchnij tag `v1.2.3` albo commit z `[release]` w opisie.
+Na GitHubie każdy push buduje instalator (`.github/workflows/release.yml`). Nowe wydanie: podnieś wersję w `tauri.conf.json` i `Cargo.toml` i wypchnij commit z `[release]` w opisie (albo tag `v1.2.3`). Workflow publikuje `Glint-Setup.exe`, `Glint.exe` i `latest.json`, z którego korzysta aktualizator (pierwsza linijka opisu commita to „co nowego”).
 
 | Plik | Co robi |
 |---|---|
 | `src/listener.rs` | Nasłuch powiadomień Windowsa, odczyt tekstu i ikon |
 | `src/lib.rs` | Okna, zasobnik, ustawienia, historia, dźwięk, cisza |
+| `src/updater.rs` | Aktualizacje z GitHuba (latest.json, SHA-256, podmiana exe) |
 | `src/model.rs` | Ustawienia, reguły aplikacji, kolory znanych aplikacji |
 | `ui/toast.*` | Okienko powiadomień (karty, paczka, animacje) |
 | `ui/notice.*` | Wspólny wygląd kart (okienko + podgląd) |

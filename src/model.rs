@@ -42,6 +42,8 @@ pub struct Settings {
     pub history_limit: u32,
     pub autostart: bool,
     pub reduce_motion: bool,
+    /// same instaluj aktualizacje z GitHuba
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -70,6 +72,7 @@ impl Default for Settings {
             history_limit: 300,
             autostart: true,
             reduce_motion: false,
+            auto_update: true,
         }
     }
 }

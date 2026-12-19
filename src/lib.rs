@@ -8,6 +8,7 @@ mod audio;
 #[cfg(windows)]
 mod listener;
 pub mod model;
+mod updater;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -50,6 +51,8 @@ pub struct AppState {
     /// powiadomienia, które przyszły, zanim okienko było gotowe
     pending: Mutex<Vec<Notice>>,
     dnd_item: Mutex<Option<CheckMenuItem<Wry>>>,
+    upd: Mutex<UpdStatus>,
+    upd_manifest: Mutex<Option<updater::Manifest>>,
 }
 
 impl AppState {
@@ -273,6 +276,118 @@ fn sync_tray(app: &AppHandle, dnd: bool) {
     if let Some(t) = app.tray_by_id("glint-tray") {
         let _ = t.set_tooltip(Some(if dnd { "Glint – nie przeszkadzać" } else { "Glint" }));
     }
+}
+
+// ───────────────────────── aktualizacje ─────────────────────────
+
+#[derive(Serialize, Clone, Default)]
+struct UpdStatus {
+    /// idle | checking | latest | available | downloading | restarting | error
+    stage: String,
+    version: String,
+    notes: String,
+    progress: f64,
+    error: String,
+    checked_at: i64,
+}
+
+fn set_upd(app: &AppHandle, f: impl FnOnce(&mut UpdStatus)) {
+    let st = app.state::<AppState>();
+    let snap = {
+        let mut u = st.upd.lock().unwrap();
+        f(&mut u);
+        u.clone()
+    };
+    let _ = app.emit_to("main", "update", snap);
+}
+
+/// Sprawdza GitHuba; przy `auto` sam instaluje, jeśli tak ustawiono.
+fn run_update_check(app: &AppHandle, auto: bool) {
+    {
+        let st = app.state::<AppState>();
+        let u = st.upd.lock().unwrap();
+        if u.stage == "checking" || u.stage == "downloading" || u.stage == "restarting" {
+            return;
+        }
+    }
+    set_upd(app, |u| {
+        u.stage = "checking".into();
+        u.error.clear();
+    });
+    match updater::check(VERSION) {
+        Ok(Some(m)) => {
+            let st = app.state::<AppState>();
+            *st.upd_manifest.lock().unwrap() = Some(m.clone());
+            set_upd(app, |u| {
+                u.stage = "available".into();
+                u.version = m.version.clone();
+                u.notes = m.notes.clone();
+                u.checked_at = now_ms();
+            });
+            let auto_on = st.db.lock().unwrap().settings.auto_update;
+            if auto && auto_on {
+                run_update_install(app);
+            }
+        }
+        Ok(None) => set_upd(app, |u| {
+            u.stage = "latest".into();
+            u.checked_at = now_ms();
+        }),
+        Err(e) => set_upd(app, |u| {
+            u.stage = "error".into();
+            u.error = e;
+            u.checked_at = now_ms();
+        }),
+    }
+}
+
+fn run_update_install(app: &AppHandle) {
+    let m = app.state::<AppState>().upd_manifest.lock().unwrap().clone();
+    let Some(m) = m else { return };
+    set_upd(app, |u| {
+        u.stage = "downloading".into();
+        u.progress = 0.0;
+    });
+    let a = app.clone();
+    match updater::install(&m, move |p| set_upd(&a, |u| u.progress = p)) {
+        Ok(()) => {
+            set_upd(app, |u| u.stage = "restarting".into());
+            let visible = app.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(false);
+            std::thread::sleep(Duration::from_millis(700));
+            updater::relaunch(visible);
+            app.exit(0);
+        }
+        Err(e) => set_upd(app, |u| {
+            u.stage = "error".into();
+            u.error = e;
+        }),
+    }
+}
+
+/// Co 6 godzin (pierwszy raz chwilę po starcie).
+fn update_worker(app: AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(20));
+        loop {
+            run_update_check(&app, true);
+            std::thread::sleep(Duration::from_secs(6 * 3600));
+        }
+    });
+}
+
+#[tauri::command]
+fn update_status(st: State<'_, AppState>) -> UpdStatus {
+    st.upd.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn update_check(app: AppHandle) {
+    std::thread::spawn(move || run_update_check(&app, false));
+}
+
+#[tauri::command]
+fn update_install(app: AppHandle) {
+    std::thread::spawn(move || run_update_install(&app));
 }
 
 // ───────────────────────── przykładowe powiadomienia ─────────────────────────
@@ -575,6 +690,8 @@ pub fn run() {
                 toast_ready: AtomicBool::new(false),
                 pending: Mutex::new(Vec::new()),
                 dnd_item: Mutex::new(None),
+                upd: Mutex::new(UpdStatus { stage: "idle".into(), ..Default::default() }),
+                upd_manifest: Mutex::new(None),
             };
             {
                 let db = state.db.lock().unwrap();
@@ -655,6 +772,9 @@ pub fn run() {
                 );
             }
 
+            updater::cleanup();
+            update_worker(handle.clone());
+
             let start_hidden = std::env::args().any(|a| a == "--hidden");
             if !start_hidden || first_run {
                 show_main(&handle);
@@ -684,6 +804,9 @@ pub fn run() {
             toast_hello,
             toast_layout,
             open_windows_settings,
+            update_status,
+            update_check,
+            update_install,
             win_minimize,
             win_close,
             quit_app,

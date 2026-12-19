@@ -1,5 +1,7 @@
-# Każdy push na main: sprawdzenie, czy Glint się buduje (instalator do pobrania w zakładce Actions).
-# Nowe wydanie: wypchnij tag v1.2.3 albo commit z „[release]” w opisie.
+# Każdy push na main: sprawdzenie, czy Glint się buduje (instalator w zakładce Actions).
+# Nowe wydanie: podnieś wersję w Cargo.toml i tauri.conf.json i wypchnij commit z „[release]” w opisie
+# (albo wypchnij tag v1.2.3). GitHub zbuduje Glint i opublikuje wydanie z latest.json –
+# zainstalowane Glinty same je znajdą i się zaktualizują.
 name: release
 on:
   push:
@@ -9,6 +11,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]')) }}
 
 jobs:
   windows:
@@ -21,9 +26,14 @@ jobs:
         shell: pwsh
         run: |
           $v = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ("${{ github.ref }}" -like "refs/tags/v*") { $v = "${{ github.ref_name }}".TrimStart("v") }
-          [IO.File]::WriteAllText("$PWD/version.txt", $v)
+          if ("${{ github.ref }}" -like "refs/tags/v*") {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+            # wersja z taga trafia do programu (Glint porównuje ją z latest.json)
+            (Get-Content Cargo.toml -Raw) -replace '(?m)^version = ".*"', "version = `"$v`"" | Set-Content Cargo.toml -NoNewline
+            (Get-Content tauri.conf.json -Raw) -replace '"version": ".*?"', "`"version`": `"$v`"" | Set-Content tauri.conf.json -NoNewline
+          }
           echo "VERSION=$v" >> $env:GITHUB_ENV
+          echo "Wersja: $v"
       - name: Testy
         run: cargo test --lib
       - name: Build
@@ -39,20 +49,39 @@ jobs:
           & $mk "-DVERSION=$env:VERSION" installer/glint.nsi
           if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
           Copy-Item dist/stage/Glint.exe dist/Glint.exe
+          # stała nazwa: link „releases/latest/download/Glint-Setup.exe” zawsze daje najnowszy instalator
+          Copy-Item "dist/Glint-Setup-$env:VERSION.exe" dist/Glint-Setup.exe
+      - name: latest.json
+        shell: pwsh
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          $sha = (Get-FileHash dist/Glint.exe -Algorithm SHA256).Hash.ToLower()
+          $notes = ("$env:MSG" -split "`n")[0] -replace '\[release\]', '' 
+          $base = "https://github.com/${{ github.repository }}/releases/download/v$env:VERSION"
+          $m = [ordered]@{ version = $env:VERSION; url = "$base/Glint.exe"; sha256 = $sha; notes = $notes.Trim() }
+          [IO.File]::WriteAllText("$PWD/dist/latest.json", ($m | ConvertTo-Json))
+          Get-Content dist/latest.json
       - uses: actions/upload-artifact@v4
         with:
           name: Glint-windows
           path: |
-            dist/Glint-Setup-*.exe
+            dist/Glint-Setup.exe
             dist/Glint.exe
+            dist/latest.json
       - name: Wydanie
-        if: startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release]')
+        if: env.IS_RELEASE == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
-          name: Glint v${{ env.VERSION }}
+          name: Glint ${{ env.VERSION }}
           make_latest: true
+          body: |
+            **Pobierz:** [Glint-Setup.exe](https://github.com/${{ github.repository }}/releases/latest/download/Glint-Setup.exe) – uruchom i gotowe.
+            Zainstalowany Glint sam pobiera nowe wersje (Ustawienia → Ogólne → Aktualizacje).
           files: |
-            dist/Glint-Setup-*.exe
+            dist/Glint-Setup.exe
+            dist/Glint-Setup-${{ env.VERSION }}.exe
             dist/Glint.exe
+            dist/latest.json

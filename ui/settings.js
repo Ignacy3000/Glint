@@ -19,6 +19,7 @@ let lookPreview = "one"; // one | bundle
 let histFilter = "";
 let histQuery = "";
 let appQuery = "";
+let upd = { stage: "idle" };
 
 // ───────── ikony ─────────
 const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -40,6 +41,8 @@ const ICO = {
   stack: I('<rect x="4" y="9" width="16" height="11" rx="3"/><path d="M6.5 6h11M9 3h6"/>'),
   search: I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>'),
   moon: I('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
+  update: I('<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/><path d="M12 8v5l3 2"/>'),
+  download: I('<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>'),
   power: I('<path d="M12 3v8"/><path d="M6.3 7a8 8 0 1 0 11.4 0"/>'),
 };
 
@@ -167,6 +170,7 @@ function vStart() {
       ${sw("enabled", S.enabled)}
     </div>
   </div>
+  ${upd.stage === "available" || upd.stage === "downloading" ? `<div class="upd-banner"><span>${ICO.download}</span><div><b>${updText()}</b>${upd.notes ? `<small>${esc(upd.notes)}</small>` : ""}</div>${upd.stage === "available" ? `<button class="btn primary sm" id="updInstall">Zainstaluj</button>` : ""}</div>` : ""}
   <div class="start-grid stagger">
     <div class="card span2" style="--i:2">
       <h3><span class="dot"></span>Pierwsze kroki</h3>
@@ -352,6 +356,33 @@ function vHistory() {
   ${list.length ? `<div class="card hist">${html}</div>` : `<div class="card empty"><b>Nic tu nie ma</b>${hist.length ? "Żadne powiadomienie nie pasuje do wyszukiwania." : "Gdy przyjdzie powiadomienie, zapiszę je tutaj."}</div>`}`;
 }
 
+
+function updText() {
+  switch (upd.stage) {
+    case "checking": return "Sprawdzam GitHuba…";
+    case "latest": return `Masz najnowszą wersję (${esc(version)})`;
+    case "available": return `Dostępna wersja ${esc(upd.version)}`;
+    case "downloading": return `Pobieram ${esc(upd.version)}… ${Math.round((upd.progress || 0) * 100)}%`;
+    case "restarting": return "Instaluję i uruchamiam ponownie…";
+    case "error": return esc(upd.error || "Nie udało się sprawdzić aktualizacji");
+    default: return "Glint sprawdza aktualizacje co 6 godzin";
+  }
+}
+
+function updCard() {
+  const busy = ["checking", "downloading", "restarting"].includes(upd.stage);
+  return `<div class="card upd-card ${upd.stage}"><h3><span class="dot"></span>Aktualizacje</h3>
+    <div class="upd-in"><div class="upd-ico">${ICO.update}</div>
+      <div class="upd-txt"><b>${updText()}</b><small>${upd.notes && upd.stage === "available" ? esc(upd.notes) : "Nowe wersje przychodzą prosto z GitHuba (Ignacy3000/Glint)."}</small>
+      ${upd.stage === "downloading" ? `<div class="upd-bar"><i style="width:${Math.round((upd.progress || 0) * 100)}%"></i></div>` : ""}</div></div>
+    ${row("Instaluj automatycznie", "Glint sam się zaktualizuje i uruchomi ponownie w tle", sw("auto_update", S.auto_update))}
+    <div class="foot-btns">
+      ${upd.stage === "available" ? `<button class="btn primary" id="updInstall">${ICO.download}Zainstaluj ${esc(upd.version)}</button>` : ""}
+      <button class="btn" id="updCheck" ${busy ? "disabled" : ""}>${ICO.update}Sprawdź teraz</button>
+    </div>
+  </div>`;
+}
+
 function vGeneral() {
   return `
   <div class="view-head"><div><h1>Ogólne</h1><div class="sub">Start z Windowsem, historia i zachowanie po kliknięciu.</div></div></div>
@@ -365,6 +396,7 @@ function vGeneral() {
       ${row("Zapisuj historię", "Lista ostatnich powiadomień w zakładce Historia", sw("history", S.history))}
       ${row("Ile pamiętać", "", `<select class="input sel" data-select="history_limit">${[100, 300, 1000, 2000].map((v) => `<option value="${v}" ${S.history_limit === v ? "selected" : ""}>${v}</option>`).join("")}</select>`)}
     </div>
+    ${updCard()}
     <div class="card about"><h3><span class="dot"></span>O Glint</h3>
       <div class="about-in"><img src="logo.png" alt=""><div><b>Glint ${esc(version)}</b><small>Własne, szklane powiadomienia dla Windowsa. Wygląd z rodziny Ferrnote.</small></div></div>
       <div class="foot-btns"><button class="btn" data-open-win="notifications">${ICO.ext}Powiadomienia Windowsa</button><button class="btn danger" id="quit">${ICO.power}Zakończ Glint</button></div>
@@ -392,6 +424,14 @@ function segs() {
   });
 }
 
+function verLabel() {
+  const v = $("#ver");
+  if (!v) return;
+  v.innerHTML = upd.stage === "available" ? `Glint ${esc(version)} · <a href="#" id="verUpd">aktualizacja ${esc(upd.version)}</a>` : `Glint ${esc(version)}`;
+  const a = $("#verUpd");
+  if (a) a.onclick = (e) => { e.preventDefault(); go("general"); };
+}
+
 async function loadHist() {
   hist = await api("history");
   if (view === "history" || view === "start") render();
@@ -401,7 +441,7 @@ async function loadState() {
   const st = await api("get_state");
   S = st.settings; apps = st.apps; sounds = st.sounds; access = st.access; version = st.version;
   applyTheme(S.theme, "dark");
-  $("#ver").textContent = `Glint ${version}`;
+  verLabel();
 }
 
 // ───────── zdarzenia ─────────
@@ -487,6 +527,8 @@ document.addEventListener("click", async (e) => {
   if (ho) { const n = hist.find((x) => x.key === ho.dataset.hopen); if (n) { api("open_notice", { aumid: n.aumid, wid: 0 }); } return; }
   if (t.closest("#histClear")) { await api("clear_history"); snack("Historia wyczyszczona"); return; }
   if (t.closest("#quit")) { api("quit_app"); return; }
+  if (t.closest("#updCheck")) { api("update_check"); return; }
+  if (t.closest("#updInstall")) { api("update_install"); return; }
   // podgląd w Wyglądzie: paczkę można rozwinąć
   const gb = t.closest(".desk-pv .gb");
   if (gb && !t.closest("[data-x]")) { gb.classList.toggle("open"); }
@@ -510,6 +552,15 @@ window.addEventListener("resize", () => { segs(); movePill(); });
     if (view === "start") render();
   });
   T.event.listen("history-changed", loadHist);
+  upd = await api("update_status").catch(() => upd);
+  verLabel();
+  if (upd.stage === "available" && view === "start") render();
+  T.event.listen("update", (e) => {
+    const prev = upd.stage;
+    upd = e.payload;
+    verLabel();
+    if (view === "general" || (view === "start" && (prev !== upd.stage || upd.stage === "downloading"))) render();
+  });
   T.event.listen("settings-changed", (e) => { S = e.payload; status(); if (view !== "look") render(); });
   setInterval(status, 30000);
 })();
