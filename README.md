@@ -1,0 +1,57 @@
+# Glint ✨
+
+Własne, szklane powiadomienia dla Windowsa. Glint wyłapuje powiadomienia z WhatsAppa, Discorda, Messengera i innych aplikacji i pokazuje je po swojemu: w szklanych okienkach w stylu [Ferrnote](https://github.com/Ignacy3000/ferrnote), z własnym dźwiękiem, łączeniem w paczki i ciszą nocną. Napisany w Rust (Tauri 2).
+
+## Co potrafi
+
+| | |
+|---|---|
+| **Szklane okienka** | Półprzezroczyste karty z kolorową poświatą, płynnie pojawiają się i znikają. Najechanie myszką zatrzymuje odliczanie |
+| **Paczka** | Kilka powiadomień naraz łączy się w jedną paczkę. Kliknij ją, rozwiń listę i wybierz, które otworzyć |
+| **Kliknięcie otwiera aplikację** | WhatsApp, Discord i inne otwierają się jednym kliknięciem, a powiadomienie znika też z Centrum powiadomień |
+| **Aplikacje** | Lista wykrytych aplikacji: włącz/wyłącz, osobny dźwięk i kolor akcentu dla każdej |
+| **Wygląd** | 10 motywów z Ferrnote, kolor karty z aplikacji albo motywu, róg ekranu, rozmiar, czas, krycie szkła, od ilu łączyć w paczkę |
+| **Dźwięki** | 6 wbudowanych (Glint, Kropla, Bąbelek, Dzwoneczek, Kryształ, Iskra) i Twoje pliki mp3, wav, ogg, flac |
+| **Nie przeszkadzać** | Ręcznie, w stałych godzinach (np. 22:00–7:00) i automatycznie podczas gry albo filmu na pełnym ekranie |
+| **Historia** | Ostatnie powiadomienia z wyszukiwaniem i filtrem po aplikacji, także te z czasu ciszy |
+| **Prywatność** | Opcja ukrycia treści wiadomości |
+
+Glint działa w zasobniku obok zegara. Lewy klik otwiera ustawienia, prawy klik pokazuje menu z ciszą i testowym powiadomieniem.
+
+## Instalacja
+
+1. Pobierz `Glint-Setup-x.y.z.exe` z zakładki **Releases** (albo z **Actions → ostatni build → Glint-windows**).
+2. SmartScreen może ostrzec, bo plik nie ma płatnego podpisu: **Więcej informacji → Uruchom mimo to**.
+3. Instalator nie wymaga administratora (instaluje do `%LOCALAPPDATA%\Programs\Glint`).
+
+## Pierwsze uruchomienie
+
+1. **Dostęp do powiadomień.** Ustawienia Windowsa → Prywatność i zabezpieczenia → Powiadomienia: włącz *Dostęp do powiadomień* i *Zezwalaj aplikacjom na dostęp do powiadomień*. Przycisk w Glint otwiera to miejsce, a Glint sam zauważy zmianę.
+2. **Wyłącz banery Windowsa** dla aplikacji, które ma obsługiwać Glint, żeby nie widzieć powiadomień podwójnie: Ustawienia → System → Powiadomienia → np. WhatsApp → wyłącz *Pokaż banery powiadomień*. Zostaw włączone *Pokaż powiadomienia w centrum powiadomień*, bo stamtąd Glint je czyta.
+3. Kliknij **Jedno** albo **Paczka** na ekranie Start, żeby zobaczyć efekt.
+
+Aplikacja musi wysyłać zwykłe powiadomienia Windowsa (WhatsApp, Discord, Messenger, Teams, Telegram, przeglądarki – tak). Jeśli w aplikacji powiadomienia są całkiem wyłączone, Glint ich nie zobaczy.
+
+## Jak to działa
+
+Glint używa systemowego `UserNotificationListener` i co ~0,7 s sprawdza, czy w Centrum powiadomień pojawiło się coś nowego (zwykłe programy nie dostają zdarzeń na żywo, ale takie sprawdzanie praktycznie nie obciąża komputera). Okienko powiadomień to przezroczyste okno, które nie zabiera fokusu – gra albo pisanie nie zostaje przerwane.
+
+Dane: `%APPDATA%\pl.glint.app\` (`glint.json` – ustawienia i aplikacje, `historia.json`, folder `sounds`).
+
+## Budowanie
+
+```
+cargo build --release
+```
+
+Na GitHubie każdy push buduje instalator (`.github/workflows/release.yml`). Nowe wydanie: podnieś wersję w `tauri.conf.json` i `Cargo.toml`, a potem wypchnij tag `v1.2.3` albo commit z `[release]` w opisie.
+
+| Plik | Co robi |
+|---|---|
+| `src/listener.rs` | Nasłuch powiadomień Windowsa, odczyt tekstu i ikon |
+| `src/lib.rs` | Okna, zasobnik, ustawienia, historia, dźwięk, cisza |
+| `src/model.rs` | Ustawienia, reguły aplikacji, kolory znanych aplikacji |
+| `ui/toast.*` | Okienko powiadomień (karty, paczka, animacje) |
+| `ui/notice.*` | Wspólny wygląd kart (okienko + podgląd) |
+| `ui/index.html`, `ui/settings.js`, `ui/glint.css` | Okno ustawień |
+| `ui/base.css`, `ui/theme.js`, czcionki | Styl i motywy z Ferrnote |

@@ -1,0 +1,4 @@
+target/
+dist/
+version.txt
+gen/schemas/

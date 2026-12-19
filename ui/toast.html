@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Glint</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="notice.css">
+<script src="theme.js"></script>
+<style>
+  html, body { background: transparent !important; overflow: hidden; }
+  body { user-select: none; }
+  /* margines na cień; okno jest dokładnie tak duże jak ta ramka */
+  #wrap { display: inline-block; padding: 16px 18px; }
+  #stack { display: flex; flex-direction: column; gap: 10px; }
+  .top #stack { flex-direction: column-reverse; }
+</style>
+</head>
+<body>
+  <div id="wrap" class="gn-root"><div id="stack"></div></div>
+  <script src="notice.js"></script>
+  <script src="toast.js"></script>
+</body>
+</html>
