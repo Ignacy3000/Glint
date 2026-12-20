@@ -51,6 +51,7 @@ pub struct AppState {
     /// powiadomienia, które przyszły, zanim okienko było gotowe
     pending: Mutex<Vec<Notice>>,
     dnd_item: Mutex<Option<CheckMenuItem<Wry>>>,
+    tray_items: Mutex<Vec<MenuItem<Wry>>>,
     upd: Mutex<UpdStatus>,
     upd_manifest: Mutex<Option<updater::Manifest>>,
 }
@@ -268,13 +269,38 @@ fn apply_autostart(on: bool) {
     let _ = on;
 }
 
+fn db_en(st: &State<'_, AppState>) -> bool {
+    st.db.lock().unwrap().settings.en()
+}
+
+/// Tekst po polsku albo angielsku.
+fn tr(en: bool, pl: &'static str, eng: &'static str) -> &'static str {
+    if en {
+        eng
+    } else {
+        pl
+    }
+}
+
+fn lang_en(app: &AppHandle) -> bool {
+    app.state::<AppState>().db.lock().unwrap().settings.en()
+}
+
+const TRAY_TEXT: [(&str, &str); 3] = [("Otwórz Glint", "Open Glint"), ("Pokaż testowe powiadomienie", "Show a test notification"), ("Zakończ", "Quit")];
+
 fn sync_tray(app: &AppHandle, dnd: bool) {
+    let en = lang_en(app);
     let st = app.state::<AppState>();
     if let Some(i) = st.dnd_item.lock().unwrap().as_ref() {
         let _ = i.set_checked(dnd);
+        let _ = i.set_text(tr(en, "Nie przeszkadzać", "Do not disturb"));
+    }
+    for (item, (pl, eng)) in st.tray_items.lock().unwrap().iter().zip(TRAY_TEXT) {
+        let _ = item.set_text(tr(en, pl, eng));
     }
     if let Some(t) = app.tray_by_id("glint-tray") {
-        let _ = t.set_tooltip(Some(if dnd { "Glint – nie przeszkadzać" } else { "Glint" }));
+        let tip = if dnd { tr(en, "Glint – nie przeszkadzać", "Glint – do not disturb") } else { "Glint · Flint Studio" };
+        let _ = t.set_tooltip(Some(tip));
     }
 }
 
@@ -314,7 +340,7 @@ fn run_update_check(app: &AppHandle, auto: bool) {
         u.stage = "checking".into();
         u.error.clear();
     });
-    match updater::check(VERSION) {
+    match updater::check(VERSION, lang_en(app)) {
         Ok(Some(m)) => {
             let st = app.state::<AppState>();
             *st.upd_manifest.lock().unwrap() = Some(m.clone());
@@ -349,7 +375,7 @@ fn run_update_install(app: &AppHandle) {
         u.progress = 0.0;
     });
     let a = app.clone();
-    match updater::install(&m, move |p| set_upd(&a, |u| u.progress = p)) {
+    match updater::install(&m, lang_en(app), move |p| set_upd(&a, |u| u.progress = p)) {
         Ok(()) => {
             set_upd(app, |u| u.stage = "restarting".into());
             let visible = app.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(false);
@@ -400,8 +426,17 @@ const SAMPLES: &[(&str, &str, &str, &str)] = &[
     ("glint.test.teams", "Teams", "Pani Kowalska", "Przypominam o projekcie na piątek"),
 ];
 
-fn sample(i: usize) -> Notice {
-    let (aumid, app, title, body) = SAMPLES[i % SAMPLES.len()];
+const SAMPLES_EN: &[(&str, &str, &str, &str)] = &[
+    ("glint.test.whatsapp", "WhatsApp", "Ania", "Ice skating tomorrow? ⛸️ Bring gloves!"),
+    ("glint.test.discord", "Discord", "Kuba · #general", "anyone playing tonight? lobby at 8"),
+    ("glint.test.messenger", "Messenger", "Mum", "Don't forget your jacket, it's cold 🧣"),
+    ("glint.test.spotify", "Spotify", "Now playing", "A new playlist for a winter evening"),
+    ("glint.test.teams", "Teams", "Mrs Kowalska", "A reminder about Friday's project"),
+];
+
+fn sample(i: usize, en: bool) -> Notice {
+    let list = if en { SAMPLES_EN } else { SAMPLES };
+    let (aumid, app, title, body) = list[i % list.len()];
     let at = now_ms();
     Notice {
         key: format!("test-{at}-{i}"),
@@ -479,11 +514,12 @@ fn save_app(app: AppHandle, st: State<'_, AppState>, aumid: String, enabled: boo
 #[tauri::command]
 fn set_app_icon(app: AppHandle, st: State<'_, AppState>, aumid: String, data: String) -> Result<(), String> {
     if !data.is_empty() && (!data.starts_with("data:image/") || data.len() > 400_000) {
-        return Err("Ten obraz się nie nadaje – wybierz PNG, JPG, WEBP, GIF albo SVG".into());
+        return Err(tr(db_en(&st), "Ten obraz się nie nadaje – wybierz PNG, JPG, WEBP, GIF albo SVG", "This image won't work – pick a PNG, JPG, WEBP, GIF or SVG").into());
     }
     let mut db = st.db.lock().unwrap();
+    let r_en = db.settings.en();
     let Some(r) = db.apps.iter_mut().find(|a| a.aumid == aumid) else {
-        return Err("Nie znaleziono aplikacji".into());
+        return Err(tr(r_en, "Nie znaleziono aplikacji", "App not found").into());
     };
     r.custom_logo = data;
     st.save(&db);
@@ -530,8 +566,9 @@ fn test_notice(app: AppHandle, count: Option<u32>) {
     let count = count.unwrap_or(1).clamp(1, 5) as usize;
     let start = (now_ms() / 1000) as usize;
     std::thread::spawn(move || {
+        let en = lang_en(&app);
         for i in 0..count {
-            incoming(&app, sample(start + i), None, true);
+            incoming(&app, sample(start + i, en), None, true);
             std::thread::sleep(Duration::from_millis(if count > 1 { 450 } else { 0 }));
         }
     });
@@ -549,11 +586,12 @@ fn preview_sound(st: State<'_, AppState>, id: String) {
 
 #[tauri::command]
 async fn import_sound(app: AppHandle) -> Result<Option<Sound>, String> {
+    let en = lang_en(&app);
     let picked = app
         .dialog()
         .file()
-        .set_title("Wybierz dźwięk powiadomienia")
-        .add_filter("Dźwięk", &["wav", "mp3", "ogg", "flac"])
+        .set_title(tr(en, "Wybierz dźwięk powiadomienia", "Choose a notification sound"))
+        .add_filter(tr(en, "Dźwięk", "Sound"), &["wav", "mp3", "ogg", "flac"])
         .blocking_pick_file();
     let Some(fp) = picked else { return Ok(None) };
     let src = fp.into_path().map_err(|e| e.to_string())?;
@@ -562,7 +600,7 @@ async fn import_sound(app: AppHandle) -> Result<Option<Sound>, String> {
     let name = src.file_stem().and_then(|s| s.to_str()).unwrap_or("Mój dźwięk").to_string();
     let id = format!("u{}", now_ms());
     let file = format!("{id}.{ext}");
-    fs::copy(&src, st.sounds_dir.join(&file)).map_err(|e| format!("Nie udało się skopiować pliku: {e}"))?;
+    fs::copy(&src, st.sounds_dir.join(&file)).map_err(|e| format!("{}: {e}", tr(en, "Nie udało się skopiować pliku", "Couldn't copy the file")))?;
     let snd = Sound { id, name, file, builtin: false };
     let mut db = st.db.lock().unwrap();
     db.sounds.push(snd.clone());
@@ -649,6 +687,14 @@ fn open_windows_settings(which: String) {
     open_uri(uri);
 }
 
+/// Otwiera stronę w przeglądarce – tylko strony Flint Studio na GitHubie.
+#[tauri::command]
+fn open_url(url: String) {
+    if url.starts_with("https://github.com/Ignacy3000") {
+        open_uri(&url);
+    }
+}
+
 #[tauri::command]
 fn win_minimize(window: tauri::WebviewWindow) {
     let _ = window.minimize();
@@ -707,6 +753,7 @@ pub fn run() {
                 toast_ready: AtomicBool::new(false),
                 pending: Mutex::new(Vec::new()),
                 dnd_item: Mutex::new(None),
+                tray_items: Mutex::new(Vec::new()),
                 upd: Mutex::new(UpdStatus { stage: "idle".into(), ..Default::default() }),
                 upd_manifest: Mutex::new(None),
             };
@@ -720,16 +767,18 @@ pub fn run() {
             }
 
             // zasobnik
-            let open_i = MenuItem::with_id(app, "open", "Otwórz Glint", true, None::<&str>)?;
-            let test_i = MenuItem::with_id(app, "test", "Pokaż testowe powiadomienie", true, None::<&str>)?;
-            let dnd_i = CheckMenuItem::with_id(app, "dnd", "Nie przeszkadzać", true, dnd, None::<&str>)?;
+            let en = app.state::<AppState>().db.lock().unwrap().settings.en();
+            let open_i = MenuItem::with_id(app, "open", tr(en, TRAY_TEXT[0].0, TRAY_TEXT[0].1), true, None::<&str>)?;
+            let test_i = MenuItem::with_id(app, "test", tr(en, TRAY_TEXT[1].0, TRAY_TEXT[1].1), true, None::<&str>)?;
+            let dnd_i = CheckMenuItem::with_id(app, "dnd", tr(en, "Nie przeszkadzać", "Do not disturb"), true, dnd, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
-            let quit_i = MenuItem::with_id(app, "quit", "Zakończ", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", tr(en, TRAY_TEXT[2].0, TRAY_TEXT[2].1), true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_i, &test_i, &dnd_i, &sep, &quit_i])?;
             *app.state::<AppState>().dnd_item.lock().unwrap() = Some(dnd_i);
+            *app.state::<AppState>().tray_items.lock().unwrap() = vec![open_i.clone(), test_i.clone(), quit_i.clone()];
             TrayIconBuilder::with_id("glint-tray")
                 .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-                .tooltip(if dnd { "Glint – nie przeszkadzać" } else { "Glint" })
+                .tooltip(if dnd { tr(en, "Glint – nie przeszkadzać", "Glint – do not disturb") } else { "Glint · Flint Studio" })
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, ev| match ev.id().as_ref() {
@@ -822,6 +871,7 @@ pub fn run() {
             toast_hello,
             toast_layout,
             open_windows_settings,
+            open_url,
             update_status,
             update_check,
             update_install,

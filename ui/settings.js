@@ -7,6 +7,7 @@ const UI = window.GlintUI;
 const esc = UI.esc;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const { L, P } = window.GlintI18n;
 
 let S = null; // ustawienia
 let apps = [];
@@ -46,6 +47,7 @@ const ICO = {
   image: I('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>'),
   undo: I('<path d="M4 8h10a6 6 0 0 1 0 12H8"/><path d="M8 4L4 8l4 4"/>'),
   power: I('<path d="M12 3v8"/><path d="M6.3 7a8 8 0 1 0 11.4 0"/>'),
+  globe: I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
 };
 
 const VIEWS = [
@@ -56,6 +58,11 @@ const VIEWS = [
   { id: "dnd", name: "Nie przeszkadzać" },
   { id: "history", name: "Historia" },
   { id: "general", name: "Ogólne" },
+];
+
+const FLINT_APPS = [
+  { id: "ferrnote", name: "Ferrnote", ico: "flint/ferrnote.webp", a: "#e11d48", desc: "Notatki, przypomnienia i dzwonki na cały rok.", url: "https://github.com/Ignacy3000/ferrnote/releases/latest/download/Ferrnote-Setup.exe" },
+  { id: "snapciach", name: "SnapCiach", ico: "flint/snapciach.webp", a: "#f43f5e", desc: "Wycinanie ekranu jednym klawiszem, od razu do schowka.", url: "https://github.com/Ignacy3000/SnapCiach/releases/latest/download/SnapCiach-Setup.exe" },
 ];
 
 // ───────── pomocnicze ─────────
@@ -86,26 +93,30 @@ const FMT = {
   volume: (v) => `${Math.round(v * 100)}%`,
 };
 
+/** "" – brak ciszy, "manual" – ręczna, albo godzina końca */
 function quietNow() {
-  if (S.dnd) return "ręcznie";
+  if (S.dnd) return "manual";
   if (S.dnd_schedule) {
     const [fh, fm] = S.dnd_from.split(":").map(Number), [th, tm] = S.dnd_to.split(":").map(Number);
     const d = new Date(), n = d.getHours() * 60 + d.getMinutes(), f = fh * 60 + fm, t = th * 60 + tm;
-    if (f <= t ? n >= f && n < t : n >= f || n < t) return `do ${S.dnd_to}`;
+    if (f <= t ? n >= f && n < t : n >= f || n < t) return S.dnd_to;
   }
   return "";
 }
+const quietText = (q) => (q === "manual" ? L("Włączone ręcznie") : L("do {t}", { t: q }));
 
 function sample(i = 0) {
+  const en = GlintI18n.lang === "en";
   const s = [
-    { app: "WhatsApp", color: "#25d366", title: "Ania", body: "Idziemy jutro na łyżwy? ⛸️ Weź rękawiczki!" },
-    { app: "Discord", color: "#5865f2", title: "Kuba · #ogólny", body: "ktoś gra dzisiaj wieczorem? robię lobby o 20" },
-    { app: "Messenger", color: "#0a7cff", title: "Mama", body: "Pamiętaj o kurtce, jest zimno 🧣" },
+    { app: "WhatsApp", color: "#25d366", title: "Ania", body: en ? "Ice skating tomorrow? ⛸️ Bring gloves!" : "Idziemy jutro na łyżwy? ⛸️ Weź rękawiczki!" },
+    { app: "Discord", color: "#5865f2", title: en ? "Kuba · #general" : "Kuba · #ogólny", body: en ? "anyone playing tonight? lobby at 8" : "ktoś gra dzisiaj wieczorem? robię lobby o 20" },
+    { app: "Messenger", color: "#0a7cff", title: en ? "Mum" : "Mama", body: en ? "Don't forget your jacket, it's cold 🧣" : "Pamiętaj o kurtce, jest zimno 🧣" },
   ][i % 3];
   return { ...s, key: "p" + i, aumid: "", wid: 0, logo: "", at: Date.now() - i * 60000 };
 }
 
-const fmtAgo = (ms) => (ms ? UI.ago(ms) : "jeszcze nie");
+const fmtAgo = (ms) => (ms ? UI.ago(ms) : L("jeszcze nie"));
+const soundName = (s) => (s.builtin ? L(s.name) : s.name);
 
 // ───────── pasek boczny ─────────
 function nav() {
@@ -114,7 +125,7 @@ function nav() {
   for (const v of VIEWS) {
     const b = document.createElement("button");
     b.dataset.view = v.id;
-    b.innerHTML = `${ICO[v.id]}<span>${v.name}</span>${v.id === "apps" && apps.length ? `<span class="badge">${apps.length}</span>` : ""}`;
+    b.innerHTML = `${ICO[v.id]}<span>${esc(L(v.name))}</span>${v.id === "apps" && apps.length ? `<span class="badge">${apps.length}</span>` : ""}`;
     b.classList.toggle("active", v.id === view);
     b.onclick = () => go(v.id);
     n.appendChild(b);
@@ -130,16 +141,25 @@ function status() {
   const el = $("#statusCard");
   if (!el || !S) return;
   const q = quietNow();
-  let dot = "ok", t = "Glint działa", w = "Twoje powiadomienia są szklane ✨";
-  if (access !== "allowed") { dot = "bad"; t = "Brak dostępu"; w = "Kliknij, żeby to naprawić"; }
-  else if (!S.enabled) { dot = "off"; t = "Wyłączony"; w = "Windows pokazuje powiadomienia po swojemu"; }
-  else if (q) { dot = "moon"; t = "Nie przeszkadzać"; w = q === "ręcznie" ? "Włączone ręcznie" : `Cisza ${q}`; }
-  el.innerHTML = `<div class="lbl"><i class="sdot ${dot}"></i>Stan</div><div class="t">${t}</div><div class="w">${w}</div>
-    <button class="btn sm ${S.dnd ? "primary" : ""}" id="quickDnd">${ICO.moon}${S.dnd ? "Wyłącz ciszę" : "Wycisz"}</button>`;
+  let dot = "ok", t = L("Glint działa"), w = L("Twoje powiadomienia są szklane ✨");
+  if (access !== "allowed") { dot = "bad"; t = L("Brak dostępu"); w = L("Kliknij, żeby to naprawić"); }
+  else if (!S.enabled) { dot = "off"; t = L("Wyłączony"); w = L("Windows pokazuje powiadomienia po swojemu"); }
+  else if (q) { dot = "moon"; t = L("Nie przeszkadzać"); w = q === "manual" ? L("Włączone ręcznie") : L("Cisza {q}", { q: quietText(q) }); }
+  el.innerHTML = `<div class="lbl"><i class="sdot ${dot}"></i>${L("Stan")}</div><div class="t">${t}</div><div class="w">${w}</div>
+    <button class="btn sm ${S.dnd ? "primary" : ""}" id="quickDnd">${ICO.moon}${S.dnd ? L("Wyłącz ciszę") : L("Wycisz")}</button>`;
   el.onclick = (e) => {
     if (e.target.closest("#quickDnd")) { save({ dnd: !S.dnd }); return; }
     if (access !== "allowed") go("start");
   };
+}
+
+/** napisy w stałej części okna (pasek tytułu, stopka) */
+function chrome() {
+  $('[data-win="min"]').title = L("Minimalizuj");
+  $('[data-win="close"]').title = L("Schowaj do zasobnika");
+  const fb = $("#flintBadge");
+  if (fb) fb.innerHTML = `<img src="flint/flint.svg" alt=""><span>${L("część Flint Studio")}</span>`;
+  verLabel();
 }
 
 function go(v) {
@@ -160,89 +180,90 @@ function vStart() {
   const today = new Date().toDateString();
   const cntToday = hist.filter((n) => new Date(n.at).toDateString() === today).length;
   const err = access.startsWith("error") ? `<div class="hint err">${esc(access.replace(/^error:\s*/, ""))}</div>` : "";
+  const q = quietNow();
   return `
   <div class="hero stagger">
     <div style="--i:0">
-      <div class="greet">Twoje powiadomienia, w Twoim stylu</div>
+      <div class="eyebrow"><img src="flint/flint.svg" alt=""><span>${L("Flint Studio · szklane powiadomienia")}</span></div>
       <h1>Glint</h1>
-      <div class="sub">WhatsApp, Discord, Messenger i reszta – w szklanych okienkach, z własnym dźwiękiem.</div>
+      <div class="sub">${L("WhatsApp, Discord, Messenger i reszta – w szklanych okienkach, z własnym dźwiękiem.")}</div>
     </div>
     <div class="master" style="--i:1">
-      <span>${S.enabled ? "Włączony" : "Wyłączony"}</span>
+      <span>${S.enabled ? L("Włączony") : L("Wyłączony")}</span>
       ${sw("enabled", S.enabled)}
     </div>
   </div>
-  ${upd.stage === "available" || upd.stage === "downloading" ? `<div class="upd-banner"><span>${ICO.download}</span><div><b>${updText()}</b>${upd.notes ? `<small>${esc(upd.notes)}</small>` : ""}</div>${upd.stage === "available" ? `<button class="btn primary sm" id="updInstall">Zainstaluj</button>` : ""}</div>` : ""}
+  ${upd.stage === "available" || upd.stage === "downloading" ? `<div class="upd-banner"><span>${ICO.download}</span><div><b>${updText()}</b>${upd.notes ? `<small>${esc(upd.notes)}</small>` : ""}</div>${upd.stage === "available" ? `<button class="btn primary sm" id="updInstall">${L("Zainstaluj")}</button>` : ""}</div>` : ""}
   <div class="start-grid stagger">
     <div class="card span2" style="--i:2">
-      <h3><span class="dot"></span>Pierwsze kroki</h3>
+      <h3><span class="dot"></span>${L("Pierwsze kroki")}</h3>
       <div class="steps">
         <div class="step ${ok ? "done" : "todo"}">
           <div class="num">${ok ? ICO.check : "1"}</div>
-          <div class="txt"><b>Dostęp do powiadomień</b>
-            <small>${ok ? "Gotowe – Glint widzi nowe powiadomienia." : "W Ustawieniach Windowsa włącz <em>Dostęp do powiadomień</em> i <em>Zezwalaj aplikacjom na dostęp do powiadomień</em>. Glint sam zauważy zmianę."}</small>${err}</div>
-          ${ok ? "" : `<button class="btn primary sm" data-open-win="privacy">${ICO.ext}Otwórz ustawienia</button>`}
+          <div class="txt"><b>${L("Dostęp do powiadomień")}</b>
+            <small>${ok ? L("Gotowe – Glint widzi nowe powiadomienia.") : L("W Ustawieniach Windowsa włącz <em>Dostęp do powiadomień</em> i <em>Zezwalaj aplikacjom na dostęp do powiadomień</em>. Glint sam zauważy zmianę.")}</small>${err}</div>
+          ${ok ? "" : `<button class="btn primary sm" data-open-win="privacy">${ICO.ext}${L("Otwórz ustawienia")}</button>`}
         </div>
         <div class="step">
           <div class="num">2</div>
-          <div class="txt"><b>Wyłącz banery Windowsa</b>
-            <small>Żeby nie widzieć powiadomień podwójnie: Ustawienia → System → Powiadomienia → wybierz aplikację (np. WhatsApp) → wyłącz <em>Pokaż banery powiadomień</em>. Zostaw włączone <em>Pokaż powiadomienia w centrum powiadomień</em> – stamtąd Glint je czyta.</small></div>
-          <button class="btn sm" data-open-win="notifications">${ICO.ext}Powiadomienia Windowsa</button>
+          <div class="txt"><b>${L("Wyłącz banery Windowsa")}</b>
+            <small>${L("Żeby nie widzieć powiadomień podwójnie: Ustawienia → System → Powiadomienia → wybierz aplikację (np. WhatsApp) → wyłącz <em>Pokaż banery powiadomień</em>. Zostaw włączone <em>Pokaż powiadomienia w centrum powiadomień</em> – stamtąd Glint je czyta.")}</small></div>
+          <button class="btn sm" data-open-win="notifications">${ICO.ext}${L("Powiadomienia Windowsa")}</button>
         </div>
         <div class="step">
           <div class="num">3</div>
-          <div class="txt"><b>Zobacz, jak to wygląda</b><small>Pojedyncze powiadomienie albo kilka naraz – połączą się w paczkę, którą możesz rozwinąć.</small></div>
-          <div class="btns"><button class="btn sm" data-test="1">${ICO.bell}Jedno</button><button class="btn sm" data-test="3">${ICO.stack}Paczka</button></div>
+          <div class="txt"><b>${L("Zobacz, jak to wygląda")}</b><small>${L("Pojedyncze powiadomienie albo kilka naraz – połączą się w paczkę, którą możesz rozwinąć.")}</small></div>
+          <div class="btns"><button class="btn sm" data-test="1">${ICO.bell}${L("Jedno")}</button><button class="btn sm" data-test="3">${ICO.stack}${L("Paczka")}</button></div>
         </div>
       </div>
     </div>
-    <div class="card stat" style="--i:3"><div class="big">${apps.length}</div><div class="lbl">aplikacji wykrytych</div></div>
-    <div class="card stat" style="--i:4"><div class="big">${cntToday}</div><div class="lbl">powiadomień dzisiaj</div></div>
-    <div class="card stat" style="--i:5"><div class="big">${quietNow() ? ICO.moon : ICO.bell}</div><div class="lbl">${quietNow() ? "cisza " + quietNow() : "dźwięk " + (S.sound ? "włączony" : "wyłączony")}</div></div>
+    <div class="card stat" style="--i:3"><div class="big">${apps.length}</div><div class="lbl">${L("aplikacji wykrytych")}</div></div>
+    <div class="card stat" style="--i:4"><div class="big">${cntToday}</div><div class="lbl">${L("powiadomień dzisiaj")}</div></div>
+    <div class="card stat" style="--i:5"><div class="big">${q ? ICO.moon : ICO.bell}</div><div class="lbl">${q ? L("cisza {q}", { q: quietText(q) }) : S.sound ? L("dźwięk włączony") : L("dźwięk wyłączony")}</div></div>
   </div>`;
 }
 
 function vApps() {
   const sel = (a) => `<select class="input sel" data-app-sound="${esc(a.aumid)}">
-      <option value="" ${a.sound === "" ? "selected" : ""}>Domyślny dźwięk</option>
-      <option value="none" ${a.sound === "none" ? "selected" : ""}>Bez dźwięku</option>
-      ${sounds.map((s) => `<option value="${esc(s.id)}" ${a.sound === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
+      <option value="" ${a.sound === "" ? "selected" : ""}>${L("Domyślny dźwięk")}</option>
+      <option value="none" ${a.sound === "none" ? "selected" : ""}>${L("Bez dźwięku")}</option>
+      ${sounds.map((s) => `<option value="${esc(s.id)}" ${a.sound === s.id ? "selected" : ""}>${esc(soundName(s))}</option>`).join("")}
     </select>`;
   const q = appQuery.toLowerCase();
   const list = apps.filter((a) => !q || a.name.toLowerCase().includes(q));
   return `
   <div class="view-head">
-    <div><h1>Aplikacje</h1><div class="sub">Wybierz, które powiadomienia pokazuje Glint, i nadaj każdej aplikacji dźwięk, kolor i ikonę (kliknij ikonę albo upuść na nią obraz).</div></div>
+    <div><h1>${L("Aplikacje")}</h1><div class="sub">${L("Wybierz, które powiadomienia pokazuje Glint, i nadaj każdej aplikacji dźwięk, kolor i ikonę (kliknij ikonę albo upuść na nią obraz).")}</div></div>
     <div class="spacer"></div>
-    <div class="search">${ICO.search}<input class="input" id="appSearch" type="search" placeholder="Szukaj aplikacji" value="${esc(appQuery)}"></div>
+    <div class="search">${ICO.search}<input class="input" id="appSearch" type="search" placeholder="${L("Szukaj aplikacji")}" value="${esc(appQuery)}"></div>
   </div>
-  ${apps.length ? "" : `<div class="card empty"><b>Jeszcze pusto</b>Gdy przyjdzie pierwsze powiadomienie (np. z WhatsAppa albo Discorda), aplikacja pojawi się tutaj.</div>`}
+  ${apps.length ? "" : `<div class="card empty"><b>${L("Jeszcze pusto")}</b>${L("Gdy przyjdzie pierwsze powiadomienie (np. z WhatsAppa albo Discorda), aplikacja pojawi się tutaj.")}</div>`}
   <div class="app-list stagger">
     ${list.map((a, i) => `
       <div class="card app-row ${a.enabled ? "" : "off"}" style="--i:${Math.min(i, 12)};--c:${esc(a.color || "var(--acc)")}">
         <div class="app-ico-wrap">
-          <button class="gn-ico app-ico" data-icon="${esc(a.aumid)}" title="Zmień ikonę – kliknij albo upuść tu obraz">${(a.custom_logo || a.logo) ? `<img src="${esc(a.custom_logo || a.logo)}" alt="">` : esc(UI.initials(a.name))}<span class="ico-edit">${ICO.image}</span></button>
-          ${a.custom_logo ? `<button class="ico-reset" data-icon-reset="${esc(a.aumid)}" title="Przywróć oryginalną ikonę">${ICO.undo}</button>` : ""}
+          <button class="gn-ico app-ico" data-icon="${esc(a.aumid)}" title="${L("Zmień ikonę – kliknij albo upuść tu obraz")}">${(a.custom_logo || a.logo) ? `<img src="${esc(a.custom_logo || a.logo)}" alt="">` : esc(UI.initials(a.name))}<span class="ico-edit">${ICO.image}</span></button>
+          ${a.custom_logo ? `<button class="ico-reset" data-icon-reset="${esc(a.aumid)}" title="${L("Przywróć oryginalną ikonę")}">${ICO.undo}</button>` : ""}
         </div>
-        <div class="nm"><b>${esc(a.name)}</b><small>${a.count} ${a.count === 1 ? "powiadomienie" : "powiadomień"} · ostatnio ${fmtAgo(a.last_seen)}</small></div>
+        <div class="nm"><b>${esc(a.name)}</b><small>${L("{n} · ostatnio {t}", { n: P(a.count, ["powiadomienie", "powiadomienia", "powiadomień"], ["notification", "notifications"]), t: fmtAgo(a.last_seen) })}</small></div>
         ${sel(a)}
-        <label class="color" title="Kolor akcentu"><input type="color" data-app-color="${esc(a.aumid)}" value="${esc(/^#[0-9a-f]{6}$/i.test(a.color) ? a.color : "#e11d48")}"><span></span></label>
-        <label class="switch" title="${a.enabled ? "Pokazuj" : "Pomijaj"}"><input type="checkbox" data-app-on="${esc(a.aumid)}" ${a.enabled ? "checked" : ""}><span></span></label>
-        <button class="btn ghost icon-btn" data-app-forget="${esc(a.aumid)}" title="Zapomnij aplikację">${ICO.trash}</button>
+        <label class="color" title="${L("Kolor akcentu")}"><input type="color" data-app-color="${esc(a.aumid)}" value="${esc(/^#[0-9a-f]{6}$/i.test(a.color) ? a.color : "#e11d48")}"><span></span></label>
+        <label class="switch" title="${a.enabled ? L("Pokazuj") : L("Pomijaj")}"><input type="checkbox" data-app-on="${esc(a.aumid)}" ${a.enabled ? "checked" : ""}><span></span></label>
+        <button class="btn ghost icon-btn" data-app-forget="${esc(a.aumid)}" title="${L("Zapomnij aplikację")}">${ICO.trash}</button>
       </div>`).join("")}
   </div>
-  ${apps.length ? `<div class="hint">Wyłączone aplikacje Glint pomija. Windows pokaże je po swojemu, jeśli ich banery są włączone.</div>` : ""}`;
+  ${apps.length ? `<div class="hint">${L("Wyłączone aplikacje Glint pomija. Windows pokaże je po swojemu, jeśli ich banery są włączone.")}</div>` : ""}`;
 }
 
 function cornerPicker() {
-  const c = (id, t) => `<button class="cp-c ${id} ${S.corner === id ? "on" : ""}" data-corner="${id}" title="${t}"><i></i></button>`;
+  const c = (id, t) => `<button class="cp-c ${id} ${S.corner === id ? "on" : ""}" data-corner="${id}" title="${L(t)}"><i></i></button>`;
   return `<div class="cornerpick"><div class="screen">${c("tl", "Lewy górny")}${c("tr", "Prawy górny")}${c("bl", "Lewy dolny")}${c("br", "Prawy dolny")}<div class="bar"></div></div></div>`;
 }
 
 function themeChips() {
   return `<div class="themes">${Object.entries(THEMES).map(([id, t]) => `
-    <button class="th ${S.theme === id ? "on" : ""}" data-theme="${id}" title="${esc(t.name)}">
-      <span class="ball" style="background:linear-gradient(135deg, ${t.acc2}, ${t.mid} 50%, ${t.acc})"></span><span>${esc(t.name)}</span>
+    <button class="th ${S.theme === id ? "on" : ""}" data-theme="${id}" title="${esc(L(t.name))}">
+      <span class="ball" style="background:linear-gradient(135deg, ${t.acc2}, ${t.mid} 50%, ${t.acc})"></span><span>${esc(L(t.name))}</span>
     </button>`).join("")}</div>`;
 }
 
@@ -254,22 +275,22 @@ function previewHtml() {
 
 function vLook() {
   return `
-  <div class="view-head"><div><h1>Wygląd</h1><div class="sub">Szkło, kolory i zachowanie okienek.</div></div></div>
+  <div class="view-head"><div><h1>${L("Wygląd")}</h1><div class="sub">${L("Szkło, kolory i zachowanie okienek.")}</div></div></div>
   <div class="look">
     <div class="stack-col stagger">
-      <div class="card" style="--i:0"><h3><span class="dot"></span>Motyw</h3>${themeChips()}
-        ${row("Kolor kart", "Akcent w kolorze aplikacji (zielony WhatsApp, fioletowy Discord) albo motywu", seg("accent", [["app", "Aplikacji"], ["theme", "Motywu"]], S.accent))}
+      <div class="card" style="--i:0"><h3><span class="dot"></span>${L("Motyw")}</h3>${themeChips()}
+        ${row(L("Kolor kart"), L("Akcent w kolorze aplikacji (zielony WhatsApp, fioletowy Discord) albo motywu"), seg("accent", [["app", L("Aplikacji")], ["theme", L("Motywu")]], S.accent))}
       </div>
-      <div class="card" style="--i:1"><h3><span class="dot"></span>Okienko</h3>
-        ${row("Róg ekranu", "Gdzie pojawiają się powiadomienia", cornerPicker())}
-        ${row("Rozmiar", "", seg("size", [["s", "Mały"], ["m", "Średni"], ["l", "Duży"]], S.size))}
-        ${row("Czas wyświetlania", "Najechanie myszką zatrzymuje odliczanie", range("duration", 2, 30, 1, S.duration, FMT.duration))}
-        ${row("Krycie szkła", "Mniej – bardziej przezroczyste", range("opacity", 0.45, 1, 0.01, S.opacity, FMT.opacity))}
-        ${row("Łącz w paczkę od", "Tyle powiadomień naraz łączy się w jedną paczkę", seg("group_from", [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]], S.group_from))}
+      <div class="card" style="--i:1"><h3><span class="dot"></span>${L("Okienko")}</h3>
+        ${row(L("Róg ekranu"), L("Gdzie pojawiają się powiadomienia"), cornerPicker())}
+        ${row(L("Rozmiar"), "", seg("size", [["s", L("Mały")], ["m", L("Średni")], ["l", L("Duży")]], S.size))}
+        ${row(L("Czas wyświetlania"), L("Najechanie myszką zatrzymuje odliczanie"), range("duration", 2, 30, 1, S.duration, FMT.duration))}
+        ${row(L("Krycie szkła"), L("Mniej – bardziej przezroczyste"), range("opacity", 0.45, 1, 0.01, S.opacity, FMT.opacity))}
+        ${row(L("Łącz w paczkę od"), L("Tyle powiadomień naraz łączy się w jedną paczkę"), seg("group_from", [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]], S.group_from))}
       </div>
-      <div class="card" style="--i:2"><h3><span class="dot"></span>Prywatność i ruch</h3>
-        ${row("Ukryj treść", "Pokazuj tylko nazwę aplikacji, bez treści wiadomości", sw("hide_body", S.hide_body))}
-        ${row("Ogranicz animacje", "Zwykłe zanikanie zamiast płynnego rozmycia", sw("reduce_motion", S.reduce_motion))}
+      <div class="card" style="--i:2"><h3><span class="dot"></span>${L("Prywatność i ruch")}</h3>
+        ${row(L("Ukryj treść"), L("Pokazuj tylko nazwę aplikacji, bez treści wiadomości"), sw("hide_body", S.hide_body))}
+        ${row(L("Ogranicz animacje"), L("Zwykłe zanikanie zamiast płynnego rozmycia"), sw("reduce_motion", S.reduce_motion))}
       </div>
     </div>
     <div class="preview-col">
@@ -278,27 +299,27 @@ function vLook() {
         <div class="desk-pv gn-root ${S.reduce_motion ? "calm" : ""} c-${S.corner}" data-size="${S.size}" style="--op:${S.opacity};--peek:${S.corner.startsWith("t") ? 1 : -1};--dur:${S.duration}s">${previewHtml()}</div>
         <div class="desk-task"><i></i><i></i><i></i><i></i></div>
       </div>
-      <div class="pv-ctl">${seg("_pv", [["one", "Pojedyncze"], ["bundle", "Paczka"]], lookPreview)}
-        <button class="btn primary sm" data-test="${lookPreview === "bundle" ? 3 : 1}">${ICO.bell}Pokaż na ekranie</button></div>
+      <div class="pv-ctl">${seg("_pv", [["one", L("Pojedyncze")], ["bundle", L("Paczka")]], lookPreview)}
+        <button class="btn primary sm" data-test="${lookPreview === "bundle" ? 3 : 1}">${ICO.bell}${L("Pokaż na ekranie")}</button></div>
     </div>
   </div>`;
 }
 
 function vSound() {
   return `
-  <div class="view-head"><div><h1>Dźwięki</h1><div class="sub">Domyślny dźwięk i Twoje własne pliki. Każda aplikacja może mieć swój (zakładka Aplikacje).</div></div>
-    <div class="spacer"></div><button class="btn primary" id="importSnd">${ICO.plus}Dodaj własny</button></div>
+  <div class="view-head"><div><h1>${L("Dźwięki")}</h1><div class="sub">${L("Domyślny dźwięk i Twoje własne pliki. Każda aplikacja może mieć swój (zakładka Aplikacje).")}</div></div>
+    <div class="spacer"></div><button class="btn primary" id="importSnd">${ICO.plus}${L("Dodaj własny")}</button></div>
   <div class="card" style="max-width:980px;margin-bottom:16px">
-    ${row("Dźwięk powiadomień", "", sw("sound", S.sound))}
-    ${row("Głośność", "", range("volume", 0, 1, 0.01, S.volume, FMT.volume))}
+    ${row(L("Dźwięk powiadomień"), "", sw("sound", S.sound))}
+    ${row(L("Głośność"), "", range("volume", 0, 1, 0.01, S.volume, FMT.volume))}
   </div>
   <div class="sounds stagger">
     ${sounds.map((s, i) => `
       <div class="card snd ${S.default_sound === s.id ? "def" : ""}" style="--i:${i}">
         <button class="play" data-play="${esc(s.id)}">${ICO.play}<span class="eq"><i></i><i></i><i></i><i></i></span></button>
-        <div class="nm"><b>${esc(s.name)}</b><small>${s.builtin ? "wbudowany" : "Twój plik"}</small></div>
-        ${S.default_sound === s.id ? `<span class="pill">domyślny</span>` : `<button class="btn sm" data-def="${esc(s.id)}">Ustaw</button>`}
-        ${s.builtin ? "" : `<button class="btn ghost icon-btn" data-del-snd="${esc(s.id)}" title="Usuń">${ICO.trash}</button>`}
+        <div class="nm"><b>${esc(soundName(s))}</b><small>${s.builtin ? L("wbudowany") : L("Twój plik")}</small></div>
+        ${S.default_sound === s.id ? `<span class="pill">${L("domyślny")}</span>` : `<button class="btn sm" data-def="${esc(s.id)}">${L("Ustaw")}</button>`}
+        ${s.builtin ? "" : `<button class="btn ghost icon-btn" data-del-snd="${esc(s.id)}" title="${L("Usuń")}">${ICO.trash}</button>`}
       </div>`).join("")}
   </div>`;
 }
@@ -306,20 +327,20 @@ function vSound() {
 function vDnd() {
   const q = quietNow();
   return `
-  <div class="view-head"><div><h1>Nie przeszkadzać</h1><div class="sub">Gdy jest cisza, Glint niczego nie pokazuje ani nie gra – powiadomienia trafiają do historii.</div></div></div>
+  <div class="view-head"><div><h1>${L("Nie przeszkadzać")}</h1><div class="sub">${L("Gdy jest cisza, Glint niczego nie pokazuje ani nie gra – powiadomienia trafiają do historii.")}</div></div></div>
   <div class="dnd-hero card ${q ? "quiet" : ""}">
     <div class="moon">${ICO.moon}</div>
-    <div><div class="big">${q ? "Cisza" : "Powiadomienia włączone"}</div><div class="sub">${q ? (q === "ręcznie" ? "Włączona ręcznie – wyłącz, kiedy chcesz" : "Według harmonogramu, " + q) : "Glint pokazuje nowe powiadomienia"}</div></div>
+    <div><div class="big">${q ? L("Cisza") : L("Powiadomienia włączone")}</div><div class="sub">${q ? (q === "manual" ? L("Włączona ręcznie – wyłącz, kiedy chcesz") : L("Według harmonogramu, {q}", { q: quietText(q) })) : L("Glint pokazuje nowe powiadomienia")}</div></div>
     <div class="spacer"></div>${sw("dnd", S.dnd)}
   </div>
   <div class="settings">
-    <div class="card"><h3><span class="dot"></span>Harmonogram</h3>
-      ${row("Cisza w stałych godzinach", "Np. w nocy albo w czasie lekcji", sw("dnd_schedule", S.dnd_schedule))}
-      <div class="row ${S.dnd_schedule ? "" : "dim"}"><div class="lbl"><b>Od</b></div><input class="input time" type="time" data-time="dnd_from" value="${esc(S.dnd_from)}"></div>
-      <div class="row ${S.dnd_schedule ? "" : "dim"}"><div class="lbl"><b>Do</b></div><input class="input time" type="time" data-time="dnd_to" value="${esc(S.dnd_to)}"></div>
+    <div class="card"><h3><span class="dot"></span>${L("Harmonogram")}</h3>
+      ${row(L("Cisza w stałych godzinach"), L("Np. w nocy albo w czasie lekcji"), sw("dnd_schedule", S.dnd_schedule))}
+      <div class="row ${S.dnd_schedule ? "" : "dim"}"><div class="lbl"><b>${L("Od")}</b></div><input class="input time" type="time" data-time="dnd_from" value="${esc(S.dnd_from)}"></div>
+      <div class="row ${S.dnd_schedule ? "" : "dim"}"><div class="lbl"><b>${L("Do")}</b></div><input class="input time" type="time" data-time="dnd_to" value="${esc(S.dnd_to)}"></div>
     </div>
-    <div class="card"><h3><span class="dot"></span>Automatycznie</h3>
-      ${row("Gry i filmy na pełnym ekranie", "Cisza, gdy grasz albo oglądasz coś na całym ekranie", sw("dnd_fullscreen", S.dnd_fullscreen))}
+    <div class="card"><h3><span class="dot"></span>${L("Automatycznie")}</h3>
+      ${row(L("Gry i filmy na pełnym ekranie"), L("Cisza, gdy grasz albo oglądasz coś na całym ekranie"), sw("dnd_fullscreen", S.dnd_fullscreen))}
     </div>
   </div>`;
 }
@@ -327,14 +348,14 @@ function vDnd() {
 function dayLabel(ms) {
   const d = new Date(ms), t = new Date();
   const y = new Date(); y.setDate(t.getDate() - 1);
-  if (d.toDateString() === t.toDateString()) return "Dziś";
-  if (d.toDateString() === y.toDateString()) return "Wczoraj";
-  return d.toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" });
+  if (d.toDateString() === t.toDateString()) return L("Dziś");
+  if (d.toDateString() === y.toDateString()) return L("Wczoraj");
+  return d.toLocaleDateString(GlintI18n.locale(), { weekday: "long", day: "numeric", month: "long" });
 }
 
 function vHistory() {
-  if (!S.history) return `<div class="view-head"><div><h1>Historia</h1></div></div>
-    <div class="card empty"><b>Historia jest wyłączona</b>Włączysz ją w zakładce Ogólne.</div>`;
+  if (!S.history) return `<div class="view-head"><div><h1>${L("Historia")}</h1></div></div>
+    <div class="card empty"><b>${L("Historia jest wyłączona")}</b>${L("Włączysz ją w zakładce Ogólne.")}</div>`;
   const names = [...new Set(hist.map((n) => n.app))];
   const q = histQuery.toLowerCase();
   const list = hist.filter((n) => (!histFilter || n.app === histFilter) && (!q || `${n.app} ${n.title} ${n.body}`.toLowerCase().includes(q)));
@@ -343,68 +364,84 @@ function vHistory() {
     const day = dayLabel(n.at);
     if (day !== last) { html += `<div class="group-h">${esc(day)}</div>`; last = day; }
     const d = new Date(n.at);
+    const ap = apps.find((a) => a.aumid === n.aumid);
+    const lg = (ap && ap.custom_logo) || n.logo;
     html += `<div class="hist-row ${n.quiet ? "quiet" : ""}" data-hopen="${esc(n.key)}" style="--c:${esc(n.color || "var(--acc)")};--i:${Math.min(i, 14)}">
-      <div class="gn-ico sm">${(() => { const ap = apps.find((a) => a.aumid === n.aumid); const lg = (ap && ap.custom_logo) || n.logo; return lg ? `<img src="${esc(lg)}" alt="">` : esc(UI.initials(n.app)); })()}</div>
-      <div class="nm"><div class="meta"><span>${esc(n.app)}</span> · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}${n.quiet ? ` · <em>${ICO.moon} w ciszy</em>` : ""}</div>
+      <div class="gn-ico sm">${lg ? `<img src="${esc(lg)}" alt="">` : esc(UI.initials(n.app))}</div>
+      <div class="nm"><div class="meta"><span>${esc(n.app)}</span> · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}${n.quiet ? ` · <em>${ICO.moon} ${L("w ciszy")}</em>` : ""}</div>
         <b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ""}</div>
-      <button class="btn ghost icon-btn" data-hdel="${esc(n.key)}" title="Usuń">${ICO.trash}</button>
+      <button class="btn ghost icon-btn" data-hdel="${esc(n.key)}" title="${L("Usuń")}">${ICO.trash}</button>
     </div>`;
   });
   return `
   <div class="view-head">
-    <div><h1>Historia</h1><div class="sub">${hist.length ? `${hist.length} ostatnich powiadomień. Kliknij, żeby otworzyć aplikację.` : "Tu zobaczysz powiadomienia, które przyszły."}</div></div>
+    <div><h1>${L("Historia")}</h1><div class="sub">${hist.length ? L("{n} ostatnich powiadomień. Kliknij, żeby otworzyć aplikację.", { n: hist.length }) : L("Tu zobaczysz powiadomienia, które przyszły.")}</div></div>
     <div class="spacer"></div>
-    <div class="search">${ICO.search}<input class="input" id="histSearch" type="search" placeholder="Szukaj" value="${esc(histQuery)}"></div>
-    ${hist.length ? `<button class="btn danger" id="histClear">${ICO.trash}Wyczyść</button>` : ""}
+    <div class="search">${ICO.search}<input class="input" id="histSearch" type="search" placeholder="${L("Szukaj")}" value="${esc(histQuery)}"></div>
+    ${hist.length ? `<button class="btn danger" id="histClear">${ICO.trash}${L("Wyczyść")}</button>` : ""}
   </div>
-  ${names.length > 1 ? `<div class="chips" style="margin-bottom:14px"><button class="chip ${histFilter ? "" : "on"}" data-hf="">Wszystkie</button>${names.map((a) => `<button class="chip ${histFilter === a ? "on" : ""}" data-hf="${esc(a)}">${esc(a)}</button>`).join("")}</div>` : ""}
-  ${list.length ? `<div class="card hist">${html}</div>` : `<div class="card empty"><b>Nic tu nie ma</b>${hist.length ? "Żadne powiadomienie nie pasuje do wyszukiwania." : "Gdy przyjdzie powiadomienie, zapiszę je tutaj."}</div>`}`;
+  ${names.length > 1 ? `<div class="chips" style="margin-bottom:14px"><button class="chip ${histFilter ? "" : "on"}" data-hf="">${L("Wszystkie")}</button>${names.map((a) => `<button class="chip ${histFilter === a ? "on" : ""}" data-hf="${esc(a)}">${esc(a)}</button>`).join("")}</div>` : ""}
+  ${list.length ? `<div class="card hist">${html}</div>` : `<div class="card empty"><b>${L("Nic tu nie ma")}</b>${hist.length ? L("Żadne powiadomienie nie pasuje do wyszukiwania.") : L("Gdy przyjdzie powiadomienie, zapiszę je tutaj.")}</div>`}`;
 }
-
 
 function updText() {
   switch (upd.stage) {
-    case "checking": return "Sprawdzam GitHuba…";
-    case "latest": return `Masz najnowszą wersję (${esc(version)})`;
-    case "available": return `Dostępna wersja ${esc(upd.version)}`;
-    case "downloading": return `Pobieram ${esc(upd.version)}… ${Math.round((upd.progress || 0) * 100)}%`;
-    case "restarting": return "Instaluję i uruchamiam ponownie…";
-    case "error": return esc(upd.error || "Nie udało się sprawdzić aktualizacji");
-    default: return "Glint sprawdza aktualizacje co 6 godzin";
+    case "checking": return L("Sprawdzam GitHuba…");
+    case "latest": return L("Masz najnowszą wersję ({v})", { v: esc(version) });
+    case "available": return L("Dostępna wersja {v}", { v: esc(upd.version) });
+    case "downloading": return L("Pobieram {v}… {p}%", { v: esc(upd.version), p: Math.round((upd.progress || 0) * 100) });
+    case "restarting": return L("Instaluję i uruchamiam ponownie…");
+    case "error": return esc(upd.error || L("Nie udało się sprawdzić aktualizacji"));
+    default: return L("Glint sprawdza aktualizacje co 6 godzin");
   }
 }
 
 function updCard() {
   const busy = ["checking", "downloading", "restarting"].includes(upd.stage);
-  return `<div class="card upd-card ${upd.stage}"><h3><span class="dot"></span>Aktualizacje</h3>
+  return `<div class="card upd-card ${upd.stage}"><h3><span class="dot"></span>${L("Aktualizacje")}</h3>
     <div class="upd-in"><div class="upd-ico">${ICO.update}</div>
-      <div class="upd-txt"><b>${updText()}</b><small>${upd.notes && upd.stage === "available" ? esc(upd.notes) : "Nowe wersje przychodzą prosto z GitHuba (Ignacy3000/Glint)."}</small>
+      <div class="upd-txt"><b>${updText()}</b><small>${upd.notes && upd.stage === "available" ? esc(upd.notes) : L("Nowe wersje przychodzą prosto z GitHuba (Ignacy3000/Glint).")}</small>
       ${upd.stage === "downloading" ? `<div class="upd-bar"><i style="width:${Math.round((upd.progress || 0) * 100)}%"></i></div>` : ""}</div></div>
-    ${row("Instaluj automatycznie", "Glint sam się zaktualizuje i uruchomi ponownie w tle", sw("auto_update", S.auto_update))}
+    ${row(L("Instaluj automatycznie"), L("Glint sam się zaktualizuje i uruchomi ponownie w tle"), sw("auto_update", S.auto_update))}
     <div class="foot-btns">
-      ${upd.stage === "available" ? `<button class="btn primary" id="updInstall">${ICO.download}Zainstaluj ${esc(upd.version)}</button>` : ""}
-      <button class="btn" id="updCheck" ${busy ? "disabled" : ""}>${ICO.update}Sprawdź teraz</button>
+      ${upd.stage === "available" ? `<button class="btn primary" id="updInstall">${ICO.download}${L("Zainstaluj {v}", { v: esc(upd.version) })}</button>` : ""}
+      <button class="btn" id="updCheck" ${busy ? "disabled" : ""}>${ICO.update}${L("Sprawdź teraz")}</button>
     </div>
   </div>`;
 }
 
-function vGeneral() {
-  return `
-  <div class="view-head"><div><h1>Ogólne</h1><div class="sub">Start z Windowsem, historia i zachowanie po kliknięciu.</div></div></div>
-  <div class="settings">
-    <div class="card"><h3><span class="dot"></span>Działanie</h3>
-      ${row("Uruchamiaj z Windowsem", "Glint startuje schowany w zasobniku obok zegara", sw("autostart", S.autostart))}
-      ${row("Nowe aplikacje od razu włączone", "Gdy wyłączysz, nowe aplikacje trzeba włączyć ręcznie", sw("new_apps_on", S.new_apps_on))}
-      ${row("Usuwaj z Centrum powiadomień", "Po kliknięciu powiadomienia w Glint znika też z Centrum Windowsa", sw("remove_on_click", S.remove_on_click))}
+function flintCard() {
+  return `<div class="card flint-card">
+    <div class="flint-head"><img class="flint-logo" src="flint/flint.svg" alt=""><div><b>Flint <span>Studio</span></b><small>${L("Glint jest częścią Flint Studio – rodziny darmowych aplikacji napisanych w Ruście, w jednym szklanym stylu.")}</small></div></div>
+    <div class="flint-apps">
+      ${FLINT_APPS.map((a) => `<div class="flint-app" style="--a:${a.a}"><img src="${a.ico}" alt=""><div><b>${a.name}</b><small>${L(a.desc)}</small></div><button class="btn sm" data-url="${esc(a.url)}">${ICO.download}${L("Pobierz")}</button></div>`).join("")}
     </div>
-    <div class="card"><h3><span class="dot"></span>Historia</h3>
-      ${row("Zapisuj historię", "Lista ostatnich powiadomień w zakładce Historia", sw("history", S.history))}
-      ${row("Ile pamiętać", "", `<select class="input sel" data-select="history_limit">${[100, 300, 1000, 2000].map((v) => `<option value="${v}" ${S.history_limit === v ? "selected" : ""}>${v}</option>`).join("")}</select>`)}
+    <div class="foot-btns"><button class="btn ghost" data-url="https://github.com/Ignacy3000">${ICO.ext}${L("Wszystkie aplikacje")}</button></div>
+  </div>`;
+}
+
+function vGeneral() {
+  const langNow = S.lang === "en" || S.lang === "pl" ? S.lang : GlintI18n.lang;
+  return `
+  <div class="view-head"><div><h1>${L("Ogólne")}</h1><div class="sub">${L("Język, start z Windowsem, aktualizacje i historia.")}</div></div></div>
+  <div class="settings">
+    <div class="card"><h3><span class="dot"></span>${L("Język")} · ${L("Language")}</h3>
+      ${row(`${ICO.globe.replace("<svg", '<svg class="inl"')} ${L("Język")}`, "Polski · English", seg("lang", [["pl", "Polski"], ["en", "English"]], langNow))}
+    </div>
+    <div class="card"><h3><span class="dot"></span>${L("Działanie")}</h3>
+      ${row(L("Uruchamiaj z Windowsem"), L("Glint startuje schowany w zasobniku obok zegara"), sw("autostart", S.autostart))}
+      ${row(L("Nowe aplikacje od razu włączone"), L("Gdy wyłączysz, nowe aplikacje trzeba włączyć ręcznie"), sw("new_apps_on", S.new_apps_on))}
+      ${row(L("Usuwaj z Centrum powiadomień"), L("Po kliknięciu powiadomienia w Glint znika też z Centrum Windowsa"), sw("remove_on_click", S.remove_on_click))}
     </div>
     ${updCard()}
-    <div class="card about"><h3><span class="dot"></span>O Glint</h3>
-      <div class="about-in"><img src="logo.png" alt=""><div><b>Glint ${esc(version)}</b><small>Własne, szklane powiadomienia dla Windowsa. Wygląd z rodziny Ferrnote.</small></div></div>
-      <div class="foot-btns"><button class="btn" data-open-win="notifications">${ICO.ext}Powiadomienia Windowsa</button><button class="btn danger" id="quit">${ICO.power}Zakończ Glint</button></div>
+    <div class="card"><h3><span class="dot"></span>${L("Historia")}</h3>
+      ${row(L("Zapisuj historię"), L("Lista ostatnich powiadomień w zakładce Historia"), sw("history", S.history))}
+      ${row(L("Ile pamiętać"), "", `<select class="input sel" data-select="history_limit">${[100, 300, 1000, 2000].map((v) => `<option value="${v}" ${S.history_limit === v ? "selected" : ""}>${v}</option>`).join("")}</select>`)}
+    </div>
+    ${flintCard()}
+    <div class="card about"><h3><span class="dot"></span>${L("O Glint")}</h3>
+      <div class="about-in"><img src="logo.png" alt=""><div><b>Glint ${esc(version)}</b><small>${L("Własne, szklane powiadomienia dla Windowsa.")} Flint Studio · © 2026</small></div></div>
+      <div class="foot-btns"><button class="btn" data-open-win="notifications">${ICO.ext}${L("Powiadomienia Windowsa")}</button><button class="btn danger" id="quit">${ICO.power}${L("Zakończ Glint")}</button></div>
     </div>
   </div>`;
 }
@@ -432,9 +469,18 @@ function segs() {
 function verLabel() {
   const v = $("#ver");
   if (!v) return;
-  v.innerHTML = upd.stage === "available" ? `Glint ${esc(version)} · <a href="#" id="verUpd">aktualizacja ${esc(upd.version)}</a>` : `Glint ${esc(version)}`;
+  v.innerHTML = upd.stage === "available" ? `Glint ${esc(version)} · <a href="#" id="verUpd">${L("aktualizacja {v}", { v: esc(upd.version) })}</a>` : `Glint ${esc(version)}`;
   const a = $("#verUpd");
   if (a) a.onclick = (e) => { e.preventDefault(); go("general"); };
+}
+
+/** zmiana języka: całe okno od nowa */
+function setLang(l) {
+  GlintI18n.set(l);
+  nav();
+  chrome();
+  status();
+  render();
 }
 
 async function loadHist() {
@@ -446,9 +492,13 @@ async function loadState() {
   const st = await api("get_state");
   S = st.settings; apps = st.apps; sounds = st.sounds; access = st.access; version = st.version;
   applyTheme(S.theme, "dark");
-  verLabel();
+  if (S.lang !== "pl" && S.lang !== "en") {
+    // pierwsze uruchomienie: język systemu, zapamiętany na stałe
+    S.lang = GlintI18n.detect();
+    api("save_settings", { settings: S }).catch(() => {});
+  }
+  GlintI18n.set(S.lang);
 }
-
 
 // ───────── własne ikony ─────────
 const iconInput = Object.assign(document.createElement("input"), { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/bmp" });
@@ -457,8 +507,8 @@ iconInput.onchange = () => { const f = iconInput.files[0]; iconInput.value = "";
 
 /** obraz → kwadrat 128×128 PNG (wycięty ze środka), jako data URL */
 async function toIcon(file) {
-  if (!file.type.startsWith("image/")) throw new Error("To nie jest obraz");
-  if (file.size > 15 * 1024 * 1024) throw new Error("Obraz jest za duży (max 15 MB)");
+  if (!file.type.startsWith("image/")) throw new Error(L("To nie jest obraz"));
+  if (file.size > 15 * 1024 * 1024) throw new Error(L("Obraz jest za duży (max 15 MB)"));
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -483,7 +533,7 @@ async function setIcon(aumid, file) {
     const a = apps.find((x) => x.aumid === aumid);
     if (a) a.custom_logo = data;
     render();
-    snack(`Nowa ikona: ${a ? a.name : "aplikacja"}`);
+    snack(L("Nowa ikona: {a}", { a: a ? a.name : L("aplikacja") }));
   } catch (err) {
     snack(err && err.message ? err.message : String(err));
   }
@@ -547,6 +597,7 @@ document.addEventListener("click", async (e) => {
   if (sg) {
     const key = sg.parentElement.dataset.seg, v = sg.dataset.v;
     if (key === "_pv") { lookPreview = v; render(); return; }
+    if (key === "lang") { S.lang = v; setLang(v); save({ lang: v }, false); return; }
     save({ [key]: key === "group_from" ? Number(v) : v });
     return;
   }
@@ -558,6 +609,8 @@ document.addEventListener("click", async (e) => {
   if (tst) { api("test_notice", { count: Number(tst.dataset.test) }); return; }
   const ow = t.closest("[data-open-win]");
   if (ow) { api("open_windows_settings", { which: ow.dataset.openWin }); return; }
+  const ou = t.closest("[data-url]");
+  if (ou) { api("open_url", { url: ou.dataset.url }); return; }
   const pl = t.closest("[data-play]");
   if (pl) {
     api("preview_sound", { id: pl.dataset.play });
@@ -569,11 +622,11 @@ document.addEventListener("click", async (e) => {
   const df = t.closest("[data-def]");
   if (df) { save({ default_sound: df.dataset.def }); api("preview_sound", { id: df.dataset.def }); return; }
   const ds = t.closest("[data-del-snd]");
-  if (ds) { await api("delete_sound", { id: ds.dataset.delSnd }); await loadState(); render(); snack("Usunięto dźwięk"); return; }
+  if (ds) { await api("delete_sound", { id: ds.dataset.delSnd }); await loadState(); render(); snack(L("Usunięto dźwięk")); return; }
   if (t.closest("#importSnd")) {
     try {
       const s = await api("import_sound");
-      if (s) { sounds.push(s); render(); snack(`Dodano „${s.name}”`); }
+      if (s) { sounds.push(s); render(); snack(L("Dodano „{n}”", { n: s.name })); }
     } catch (err) { snack(String(err)); }
     return;
   }
@@ -585,18 +638,18 @@ document.addEventListener("click", async (e) => {
     const a = apps.find((x) => x.aumid === ir.dataset.iconReset);
     if (a) a.custom_logo = "";
     render();
-    snack("Przywrócono oryginalną ikonę");
+    snack(L("Przywrócono oryginalną ikonę"));
     return;
   }
   const fg = t.closest("[data-app-forget]");
-  if (fg) { await api("forget_app", { aumid: fg.dataset.appForget }); apps = apps.filter((a) => a.aumid !== fg.dataset.appForget); nav(); render(); snack("Aplikacja zapomniana – wróci przy następnym powiadomieniu"); return; }
+  if (fg) { await api("forget_app", { aumid: fg.dataset.appForget }); apps = apps.filter((a) => a.aumid !== fg.dataset.appForget); nav(); render(); snack(L("Aplikacja zapomniana – wróci przy następnym powiadomieniu")); return; }
   const hf = t.closest("[data-hf]");
   if (hf) { histFilter = hf.dataset.hf; render(); return; }
   const hd = t.closest("[data-hdel]");
   if (hd) { e.stopPropagation(); await api("delete_history", { key: hd.dataset.hdel }); return; }
   const ho = t.closest("[data-hopen]");
   if (ho) { const n = hist.find((x) => x.key === ho.dataset.hopen); if (n) { api("open_notice", { aumid: n.aumid, wid: 0 }); } return; }
-  if (t.closest("#histClear")) { await api("clear_history"); snack("Historia wyczyszczona"); return; }
+  if (t.closest("#histClear")) { await api("clear_history"); snack(L("Historia wyczyszczona")); return; }
   if (t.closest("#quit")) { api("quit_app"); return; }
   if (t.closest("#updCheck")) { api("update_check"); return; }
   if (t.closest("#updInstall")) { api("update_install"); return; }
@@ -612,6 +665,7 @@ window.addEventListener("resize", () => { segs(); movePill(); });
   await loadState();
   hist = await api("history").catch(() => []);
   nav();
+  chrome();
   render(true);
   status();
   T.event.listen("access", (e) => { access = e.payload; status(); if (view === "start") render(); });
@@ -632,6 +686,12 @@ window.addEventListener("resize", () => { segs(); movePill(); });
     verLabel();
     if (view === "general" || (view === "start" && (prev !== upd.stage || upd.stage === "downloading"))) render();
   });
-  T.event.listen("settings-changed", (e) => { S = e.payload; status(); if (view !== "look") render(); });
+  T.event.listen("settings-changed", (e) => {
+    const langChanged = e.payload.lang !== GlintI18n.lang;
+    S = e.payload;
+    if (langChanged) { setLang(S.lang); return; }
+    status();
+    if (view !== "look") render();
+  });
   setInterval(status, 30000);
 })();

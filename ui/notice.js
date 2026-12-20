@@ -2,6 +2,7 @@
 // Glint – wspólny rysownik kart powiadomień (okienko + podgląd w ustawieniach).
 
 (function () {
+  const L = (s, v) => (window.GlintI18n ? window.GlintI18n.L(s, v) : s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const X = `<svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
   const CHEV = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>`;
@@ -14,9 +15,9 @@
 
   function ago(ms) {
     const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-    if (s < 45) return "teraz";
+    if (s < 45) return L("teraz");
     const m = Math.round(s / 60);
-    if (m < 60) return `${m} min temu`;
+    if (m < 60) return L("{m} min temu", { m });
     const d = new Date(ms);
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
@@ -33,7 +34,7 @@
   }
 
   function bodyText(n, settings) {
-    if (settings && settings.hide_body) return "Nowe powiadomienie";
+    if (settings && settings.hide_body) return L("Nowe powiadomienie");
     return n.body || "";
   }
 
@@ -49,7 +50,7 @@
         <div class="gn-ttl">${esc(title)}</div>
         ${body ? `<div class="gn-bd">${esc(body)}</div>` : ""}
       </div>
-      ${opts.noClose ? "" : `<button class="gn-x" data-x="${esc(n.key)}" title="Zamknij">${X}</button>`}
+      ${opts.noClose ? "" : `<button class="gn-x" data-x="${esc(n.key)}" title="${L("Zamknij")}">${X}</button>`}
       ${opts.bar ? `<div class="gn-bar"><i style="animation-delay:${-(opts.elapsed || 0)}ms"></i></div>` : ""}
     </div>`;
   }
@@ -64,7 +65,7 @@
   function bundle(list, settings, opts = {}) {
     const latest = list[0];
     const names = apps(list);
-    const who = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} i ${names[1]}` : `${names[0]}, ${names[1]} i ${names.length - 2} ${names.length - 2 === 1 ? "inna" : "inne"}`;
+    const who = names.length === 1 ? names[0] : names.length === 2 ? L("{a} i {b}", { a: names[0], b: names[1] }) : L(names.length - 2 === 1 ? "{a}, {b} i {n} inna" : "{a}, {b} i {n} inne", { a: names[0], b: names[1], n: names.length - 2 });
     const icons = [];
     const seen = new Set();
     for (const n of list) {
@@ -73,7 +74,7 @@
       icons.push(`<div class="gn-ico" style="${style(n, settings)}">${n.logo ? `<img src="${esc(n.logo)}" alt="">` : esc(initials(n.app))}</div>`);
       if (icons.length === 3) break;
     }
-    const preview = settings && settings.hide_body ? "Kliknij, żeby zobaczyć" : `${latest.title}${latest.body ? ": " + latest.body : ""}`;
+    const preview = settings && settings.hide_body ? L("Kliknij, żeby zobaczyć") : `${latest.title}${latest.body ? ": " + latest.body : ""}`;
     const items = list.map((n) => `
       <div class="gb-it" data-open="${esc(n.key)}" style="${style(n, settings, "--ic")}">
         ${icon(n, "sm")}
@@ -82,7 +83,7 @@
           <b>${esc(settings && settings.hide_body ? n.app : n.title)}</b>
           ${bodyText(n, settings) ? `<small>${esc(bodyText(n, settings))}</small>` : ""}
         </div>
-        <button class="gn-x" data-x="${esc(n.key)}" title="Zamknij">${X}</button>
+        <button class="gn-x" data-x="${esc(n.key)}" title="${L("Zamknij")}">${X}</button>
       </div>`).join("");
     return `<div class="gb ${opts.open ? "open" : ""} ${opts.cls || ""}" data-bundle="1">
       <div class="gb-layers"><i></i><i></i></div>
@@ -91,15 +92,15 @@
         <div class="gb-ics ${icons.length === 1 ? "one" : ""}">${icons.join("")}</div>
         <div class="gn-main">
           <div class="gn-hd"><span class="app">${esc(who)}</span></div>
-          <div class="gn-ttl" style="display:flex;align-items:center;gap:8px"><span class="gb-count">${list.length}</span> ${list.length < 5 ? "nowe powiadomienia" : "nowych powiadomień"}</div>
+          <div class="gn-ttl" style="display:flex;align-items:center;gap:8px"><span class="gb-count">${list.length}</span> ${L(list.length < 5 ? "nowe powiadomienia" : "nowych powiadomień")}</div>
           <div class="gn-bd gb-prev" style="-webkit-line-clamp:1">${esc(preview)}</div>
         </div>
         <div class="gb-list"><div>
           <div class="gb-items">${items}</div>
-          <div class="gb-foot"><button data-clear>Wyczyść wszystko</button><button class="pri" data-fold>Zwiń</button></div>
+          <div class="gb-foot"><button data-clear>${L("Wyczyść wszystko")}</button><button class="pri" data-fold>${L("Zwiń")}</button></div>
         </div></div>
         <span class="gb-chev">${CHEV}</span>
-        <button class="gn-x" data-x-all title="Zamknij wszystkie">${X}</button>
+        <button class="gn-x" data-x-all title="${L("Zamknij wszystkie")}">${X}</button>
         ${opts.bar ? `<div class="gn-bar"><i style="animation-delay:${-(opts.elapsed || 0)}ms"></i></div>` : ""}
       </div>
     </div>`;

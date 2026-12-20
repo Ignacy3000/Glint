@@ -48,14 +48,22 @@ fn agent() -> Result<ureq::Agent, String> {
 }
 
 /// Zwraca manifest, jeśli na GitHubie jest nowsza wersja niż `local`.
-pub fn check(local: &str) -> Result<Option<Manifest>, String> {
+pub fn check(local: &str, en: bool) -> Result<Option<Manifest>, String> {
     let resp = agent()?.get(UPDATE_URL).call().map_err(|e| match e {
-        ureq::Error::Status(404, _) => "Na GitHubie nie ma jeszcze żadnego wydania".to_string(),
-        e => format!("Brak połączenia z GitHubem ({e})"),
+        ureq::Error::Status(404, _) => tr(en, "Na GitHubie nie ma jeszcze żadnego wydania", "There are no releases on GitHub yet").to_string(),
+        e => format!("{} ({e})", tr(en, "Brak połączenia z GitHubem", "Can't reach GitHub")),
     })?;
     let body = resp.into_string().map_err(|e| e.to_string())?;
-    let m: Manifest = serde_json::from_str(body.trim_start_matches('\u{feff}')).map_err(|e| format!("Zły plik latest.json: {e}"))?;
+    let m: Manifest = serde_json::from_str(body.trim_start_matches('\u{feff}')).map_err(|e| format!("{}: {e}", tr(en, "Zły plik latest.json", "Bad latest.json file")))?;
     Ok(if newer(&m.version, local) { Some(m) } else { None })
+}
+
+fn tr(en: bool, pl: &'static str, eng: &'static str) -> &'static str {
+    if en {
+        eng
+    } else {
+        pl
+    }
 }
 
 pub fn exe_path() -> Result<PathBuf, String> {
@@ -75,10 +83,10 @@ pub fn cleanup() {
 }
 
 /// Pobiera i podmienia Glint.exe. `progress` dostaje 0.0–1.0.
-pub fn install<F: Fn(f64)>(m: &Manifest, progress: F) -> Result<(), String> {
+pub fn install<F: Fn(f64)>(m: &Manifest, en: bool, progress: F) -> Result<(), String> {
     let exe = exe_path()?;
     let tmp = exe.with_file_name("Glint.download");
-    let resp = agent()?.get(&m.url).call().map_err(|e| format!("Nie udało się pobrać: {e}"))?;
+    let resp = agent()?.get(&m.url).call().map_err(|e| format!("{}: {e}", tr(en, "Nie udało się pobrać", "Download failed")))?;
     let total: Option<u64> = resp.header("Content-Length").and_then(|v| v.parse().ok());
     let mut reader = resp.into_reader();
     let mut out = Vec::with_capacity(total.unwrap_or(12 << 20) as usize);
@@ -102,19 +110,20 @@ pub fn install<F: Fn(f64)>(m: &Manifest, progress: F) -> Result<(), String> {
     progress(1.0);
     let digest: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
     if !m.sha256.is_empty() && !m.sha256.eq_ignore_ascii_case(&digest) {
-        return Err("Suma kontrolna się nie zgadza – aktualizacja pominięta".into());
+        return Err(tr(en, "Suma kontrolna się nie zgadza – aktualizacja pominięta", "Checksum mismatch – update skipped").into());
     }
     if out.len() < 100_000 {
-        return Err("Pobrany plik jest za mały – aktualizacja pominięta".into());
+        return Err(tr(en, "Pobrany plik jest za mały – aktualizacja pominięta", "The downloaded file is too small – update skipped").into());
     }
     fs::write(&tmp, &out).map_err(|e| e.to_string())?;
     let old = old_path(&exe);
     let _ = fs::remove_file(&old);
     // Windows pozwala zmienić nazwę działającego pliku .exe
-    fs::rename(&exe, &old).map_err(|e| format!("Nie mogę podmienić pliku: {e}"))?;
+    let swap_err = tr(en, "Nie mogę podmienić pliku", "Can't replace the file");
+    fs::rename(&exe, &old).map_err(|e| format!("{swap_err}: {e}"))?;
     if let Err(e) = fs::rename(&tmp, &exe) {
         let _ = fs::rename(&old, &exe);
-        return Err(format!("Nie mogę podmienić pliku: {e}"));
+        return Err(format!("{swap_err}: {e}"));
     }
     Ok(())
 }

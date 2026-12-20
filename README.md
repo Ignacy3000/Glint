@@ -1,5 +1,7 @@
 # Glint ✨
 
+**Część [Flint Studio](https://github.com/Ignacy3000)** – rodziny darmowych aplikacji napisanych w Ruście: [Ferrnote](https://github.com/Ignacy3000/ferrnote), Glint i [SnapCiach](https://github.com/Ignacy3000/SnapCiach).
+
 Własne, szklane powiadomienia dla Windowsa. Glint wyłapuje powiadomienia z WhatsAppa, Discorda, Messengera i innych aplikacji i pokazuje je po swojemu: w szklanych okienkach w stylu [Ferrnote](https://github.com/Ignacy3000/ferrnote), z własnym dźwiękiem, łączeniem w paczki i ciszą nocną. Napisany w Rust (Tauri 2).
 
 ## Co potrafi
@@ -15,6 +17,7 @@ Własne, szklane powiadomienia dla Windowsa. Glint wyłapuje powiadomienia z Wha
 | **Nie przeszkadzać** | Ręcznie, w stałych godzinach (np. 22:00–7:00) i automatycznie podczas gry albo filmu na pełnym ekranie |
 | **Historia** | Ostatnie powiadomienia z wyszukiwaniem i filtrem po aplikacji, także te z czasu ciszy |
 | **Prywatność** | Opcja ukrycia treści wiadomości |
+| **Język** | Polski albo angielski (Ogólne → Język · Language), także menu w zasobniku i testowe powiadomienia |
 
 Glint działa w zasobniku obok zegara. Lewy klik otwiera ustawienia, prawy klik pokazuje menu z ciszą i testowym powiadomieniem.
 
@@ -59,4 +62,6 @@ Na GitHubie każdy push buduje instalator (`.github/workflows/release.yml`). Now
 | `ui/toast.*` | Okienko powiadomień (karty, paczka, animacje) |
 | `ui/notice.*` | Wspólny wygląd kart (okienko + podgląd) |
 | `ui/index.html`, `ui/settings.js`, `ui/glint.css` | Okno ustawień |
+| `ui/i18n.js` | Tłumaczenia PL / EN |
+| `ui/flint/` | Ikony Flint Studio, Ferrnote i SnapCiach |
 | `ui/base.css`, `ui/theme.js`, czcionki | Styl i motywy z Ferrnote |

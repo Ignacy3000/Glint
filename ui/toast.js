@@ -18,6 +18,7 @@ let pauseAt = 0;
 function applySettings(s) {
   S = s;
   applyTheme(S.theme || "ferrnote", "dark");
+  if (window.GlintI18n) window.GlintI18n.set(S.lang);
   wrap.dataset.size = S.size;
   wrap.style.setProperty("--op", S.opacity);
   wrap.style.setProperty("--dur", `${S.duration}s`);

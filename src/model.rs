@@ -44,6 +44,8 @@ pub struct Settings {
     pub reduce_motion: bool,
     /// same instaluj aktualizacje z GitHuba
     pub auto_update: bool,
+    /// język: "pl" albo "en" (pusty – wybierze okno ustawień według systemu)
+    pub lang: String,
 }
 
 impl Default for Settings {
@@ -73,6 +75,7 @@ impl Default for Settings {
             autostart: true,
             reduce_motion: false,
             auto_update: true,
+            lang: String::new(),
         }
     }
 }
@@ -87,9 +90,16 @@ impl Settings {
         if !["br", "tr", "bl", "tl"].contains(&self.corner.as_str()) {
             self.corner = "br".into();
         }
+        if !["pl", "en", ""].contains(&self.lang.as_str()) {
+            self.lang = String::new();
+        }
         if !["s", "m", "l"].contains(&self.size.as_str()) {
             self.size = "m".into();
         }
+    }
+
+    pub fn en(&self) -> bool {
+        self.lang == "en"
     }
 
     /// Czy teraz obowiązuje cisza z harmonogramu.

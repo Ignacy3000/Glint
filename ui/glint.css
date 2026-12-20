@@ -171,3 +171,25 @@ body.calm .stagger > *, body.calm .view.enter { animation: none; }
   .look { grid-template-columns: 1fr; }
   .preview-col { position: static; order: -1; }
 }
+
+/* ───────── Flint Studio ───────── */
+.eyebrow { display: inline-flex; align-items: center; gap: 9px; padding: 5px 14px 5px 5px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); backdrop-filter: blur(14px); font-size: 13px; font-weight: 700; color: var(--muted); }
+.eyebrow img { width: 24px; height: 24px; border-radius: 7px; box-shadow: 0 0 14px -2px rgba(236, 72, 153, .6); }
+.flint-badge { display: flex; align-items: center; gap: 7px; margin-top: -6px; padding-left: 4px; font-size: 11.5px; font-weight: 700; color: var(--faint); letter-spacing: .01em; }
+.flint-badge img { width: 16px; height: 16px; border-radius: 5px; }
+.flint-card { overflow: hidden; }
+.flint-card::before { content: ""; position: absolute; width: 60%; aspect-ratio: 1; right: -18%; top: -45%; border-radius: 50%; background: radial-gradient(circle, rgba(192, 38, 211, .3), transparent 70%); pointer-events: none; }
+.flint-head { position: relative; display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.flint-logo { width: 54px; height: 54px; border-radius: 15px; box-shadow: 0 0 26px -4px rgba(236, 72, 153, .75); transition: transform .7s var(--spring); }
+.flint-card:hover .flint-logo { transform: rotate(-10deg) scale(1.06); }
+.flint-head b { display: block; font: 800 19px var(--display); letter-spacing: -.02em; }
+.flint-head b span { font-weight: 600; color: var(--muted); }
+.flint-head small { color: var(--muted); line-height: 1.45; display: block; }
+.flint-apps { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.flint-app { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: rgba(var(--ov-rgb), .035); border: 1px solid var(--line); transition: border-color .3s, transform .4s var(--spring); }
+.flint-app:hover { border-color: color-mix(in srgb, var(--a) 50%, transparent); transform: translateX(3px); }
+.flint-app img { width: 40px; height: 40px; border-radius: 11px; box-shadow: 0 8px 20px -8px var(--a); flex: none; }
+.flint-app div { flex: 1; min-width: 0; }
+.flint-app b { display: block; font: 700 14.5px var(--display); }
+.flint-app small { color: var(--muted); font-size: 12.5px; }
+svg.inl { width: 16px; height: 16px; vertical-align: -3px; color: var(--muted); }

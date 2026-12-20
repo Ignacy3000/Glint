@@ -15,13 +15,14 @@ InstallDir "$LOCALAPPDATA\Programs\Glint"
 InstallDirRegKey HKCU "Software\Glint" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-BrandingText "Glint ${VERSION}"
+BrandingText "Glint ${VERSION} · Flint Studio"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Glint"
 VIAddVersionKey "FileDescription" "Instalator Glint"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "Glint"
+VIAddVersionKey "CompanyName" "Flint Studio"
+VIAddVersionKey "LegalCopyright" "© 2026 Flint Studio"
 
 !define MUI_ICON "..\icons\icon.ico"
 !define MUI_UNICON "..\icons\icon.ico"
@@ -65,7 +66,7 @@ Section "Glint" SecMain
   WriteRegStr HKCU "Software\Glint" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "Glint"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "Glint"
+  WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "Flint Studio"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\Glint.exe"
   WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "UninstallString" '"$INSTDIR\Odinstaluj.exe"'
