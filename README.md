@@ -13,7 +13,7 @@ Własne, szklane powiadomienia dla Windowsa. Glint wyłapuje powiadomienia z Wha
 | **Kliknięcie otwiera aplikację** | WhatsApp, Discord i inne otwierają się jednym kliknięciem, a powiadomienie znika też z Centrum powiadomień |
 | **Aplikacje** | Lista wykrytych aplikacji: włącz/wyłącz, osobny dźwięk, kolor akcentu i własna ikona (kliknij ikonę albo upuść na nią obraz) |
 | **Wygląd** | 10 motywów z Ferrnote, kolor karty z aplikacji albo motywu, róg ekranu, rozmiar, czas, krycie szkła, od ilu łączyć w paczkę |
-| **Dźwięki** | 6 wbudowanych (Glint, Kropla, Bąbelek, Dzwoneczek, Kryształ, Iskra) i Twoje pliki mp3, wav, ogg, flac |
+| **Dźwięki** | 6 wbudowanych (Glint, Kropla, Bąbelek, Dzwoneczek, Kryształ, Iskra) i Twoje pliki mp3, wav, ogg, flac. Do tego dźwięki interfejsu jak w Ferrnote: ciche „tik” przy najechaniu, kliknięcia i „szuu” przy przełączaniu (z osobną głośnością) |
 | **Nie przeszkadzać** | Ręcznie, w stałych godzinach (np. 22:00–7:00) i automatycznie podczas gry albo filmu na pełnym ekranie |
 | **Historia** | Ostatnie powiadomienia z wyszukiwaniem i filtrem po aplikacji, także te z czasu ciszy |
 | **Prywatność** | Opcja ukrycia treści wiadomości |
@@ -63,6 +63,7 @@ Na GitHubie każdy push buduje instalator (`.github/workflows/release.yml`). Now
 | `ui/toast.*` | Okienko powiadomień (karty, paczka, animacje) |
 | `ui/notice.*` | Wspólny wygląd kart (okienko + podgląd) |
 | `ui/index.html`, `ui/settings.js`, `ui/glint.css` | Okno ustawień |
+| `ui/sfx.js` | Dźwięki interfejsu (z Ferrnote, Web Audio) |
 | `ui/i18n.js` | Tłumaczenia PL / EN |
 | `ui/flint/` | Ikony Flint Studio, Ferrnote i SnapCiach |
 | `ui/base.css`, `ui/theme.js`, czcionki | Styl i motywy z Ferrnote |

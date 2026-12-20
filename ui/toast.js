@@ -25,6 +25,24 @@ function applySettings(s) {
   wrap.style.setProperty("--peek", S.corner.startsWith("t") ? 1 : -1);
   document.body.classList.toggle("top", S.corner.startsWith("t"));
   wrap.classList.toggle("calm", !!S.reduce_motion);
+  if (window.SFX) SFX.configure(S.ui_sounds !== false, S.ui_volume ?? 0.4);
+}
+
+// dźwięki interfejsu jak w Ferrnote: „tik” przy najechaniu, klik przy kliknięciu
+{
+  let lastEl = null, lastT = 0;
+  document.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse" || !window.SFX) return;
+    const el = e.target.closest(".gn, .gb-it, .gn-x, .gb-foot button");
+    if (el === lastEl) return;
+    lastEl = el;
+    if (!el) return;
+    const t = performance.now();
+    if (t - lastT < 60) return;
+    lastT = t;
+    SFX.hover();
+  }, true);
+  document.addEventListener("pointerdown", (e) => { if (window.SFX && e.target.closest(".gn, .gb-it, button")) SFX.click(); }, true);
 }
 
 const ms = () => S.duration * 1000;

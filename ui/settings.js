@@ -71,6 +71,7 @@ function snack(text) {
   el.className = "toast";
   el.innerHTML = `<i></i>${esc(text)}`;
   $("#toasts").appendChild(el);
+  SFX.pop();
   setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, 2400);
 }
 
@@ -88,6 +89,7 @@ const seg = (key, opts, cur) => `<div class="seg" data-seg="${key}"><div class="
 const row = (title, sub, ctrl) => `<div class="row"><div class="lbl"><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</div>${ctrl}</div>`;
 const range = (key, min, max, step, val, fmt) => `<input class="range" type="range" data-range="${key}" min="${min}" max="${max}" step="${step}" value="${val}" style="--p:${((val - min) / (max - min)) * 100}%"><span class="val" data-val="${key}">${fmt(val)}</span>`;
 const FMT = {
+  ui_volume: (v) => `${Math.round(v * 100)}%`,
   duration: (v) => `${v} s`,
   opacity: (v) => `${Math.round(v * 100)}%`,
   volume: (v) => `${Math.round(v * 100)}%`,
@@ -168,6 +170,7 @@ function go(v) {
   $$("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   movePill();
   if (v === "history") loadHist();
+  SFX.view();
   const el = $("#view");
   if (document.startViewTransition && !S.reduce_motion) document.startViewTransition(() => render(true));
   else render(true);
@@ -309,9 +312,15 @@ function vSound() {
   return `
   <div class="view-head"><div><h1>${L("Dźwięki")}</h1><div class="sub">${L("Domyślny dźwięk i Twoje własne pliki. Każda aplikacja może mieć swój (zakładka Aplikacje).")}</div></div>
     <div class="spacer"></div><button class="btn primary" id="importSnd">${ICO.plus}${L("Dodaj własny")}</button></div>
-  <div class="card" style="max-width:980px;margin-bottom:16px">
-    ${row(L("Dźwięk powiadomień"), "", sw("sound", S.sound))}
-    ${row(L("Głośność"), "", range("volume", 0, 1, 0.01, S.volume, FMT.volume))}
+  <div class="settings" style="margin-bottom:16px">
+    <div class="card"><h3><span class="dot"></span>${L("Powiadomienia")}</h3>
+      ${row(L("Dźwięk powiadomień"), "", sw("sound", S.sound))}
+      ${row(L("Głośność"), "", range("volume", 0, 1, 0.01, S.volume, FMT.volume))}
+    </div>
+    <div class="card"><h3><span class="dot"></span>${L("Dźwięki interfejsu")}</h3>
+      ${row(L("Dźwięki najechania i kliknięć"), L("Ciche „tik” przy najechaniu, kliknięcia i „szuu” przy przełączaniu – jak w Ferrnote"), sw("ui_sounds", S.ui_sounds))}
+      ${row(L("Głośność"), "", range("ui_volume", 0, 1, 0.05, S.ui_volume, FMT.volume))}
+    </div>
   </div>
   <div class="sounds stagger">
     ${sounds.map((s, i) => `
@@ -518,6 +527,36 @@ async function loadState() {
     api("save_settings", { settings: S }).catch(() => {});
   }
   GlintI18n.set(S.lang);
+  sfxConf();
+}
+
+const sfxConf = () => SFX.configure(S.ui_sounds !== false, S.ui_volume ?? 0.4);
+
+// ───────── dźwięki interfejsu (jak w Ferrnote) ─────────
+// kliknięcia przycisków (nawigacja ma własne „szuu”)
+document.addEventListener("pointerdown", (e) => {
+  const b = e.target.closest("button, .chip, .th, .cp-c, .hist-row, .flint-app, .gb");
+  if (!b || b.closest("#nav") || b.closest(".winbtns")) return;
+  SFX.click();
+}, true);
+document.addEventListener("change", (e) => {
+  if (e.target.matches(".switch input")) SFX.toggle(e.target.checked);
+}, true);
+// najechanie na coś klikalnego: krótkie, ciche „tik” (tylko mysz, raz na wejście, nie częściej niż co 60 ms)
+{
+  const HOVERABLE = "button, a[href], .chip, .th, .cp-c, .switch, .color, .hist-row, .flint-app, .snd, .app-row, .gn, .gb-it, select, input[type=range], input[type=time]";
+  let lastEl = null, lastT = 0;
+  document.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const el = e.target.closest(HOVERABLE);
+    if (el === lastEl) return;
+    lastEl = el;
+    if (!el || el.disabled) return;
+    const t = performance.now();
+    if (t - lastT < 60) return;
+    lastT = t;
+    SFX.hover();
+  }, true);
 }
 
 // ───────── własne ikony ─────────
@@ -577,8 +616,8 @@ document.addEventListener("drop", (e) => {
 // ───────── zdarzenia ─────────
 document.addEventListener("change", (e) => {
   const t = e.target;
-  if (t.dataset.set) { save({ [t.dataset.set]: t.checked }); return; }
-  if (t.dataset.range) { save({ [t.dataset.range]: Number(t.value) }, false); return; }
+  if (t.dataset.set) { save({ [t.dataset.set]: t.checked }); sfxConf(); return; }
+  if (t.dataset.range) { save({ [t.dataset.range]: Number(t.value) }, false); sfxConf(); if (t.dataset.range === "ui_volume") SFX.pop(); return; }
   if (t.dataset.time) { save({ [t.dataset.time]: t.value || "00:00" }); return; }
   if (t.dataset.select) { save({ [t.dataset.select]: Number(t.value) }); return; }
   if (t.dataset.appOn !== undefined) return appEdit(t.dataset.appOn, { enabled: t.checked });

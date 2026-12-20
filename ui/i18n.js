@@ -125,6 +125,11 @@
     "Kryształ": "Crystal",
     "Iskra": "Spark",
 
+    "Powiadomienia": "Notifications",
+    "Dźwięki interfejsu": "Interface sounds",
+    "Dźwięki najechania i kliknięć": "Hover and click sounds",
+    "Ciche „tik” przy najechaniu, kliknięcia i „szuu” przy przełączaniu – jak w Ferrnote": "A quiet “tick” on hover, clicks and a “whoosh” when switching – just like Ferrnote",
+
     // nie przeszkadzać
     "Gdy jest cisza, Glint niczego nie pokazuje ani nie gra – powiadomienia trafiają do historii.": "While it's quiet, Glint shows and plays nothing – notifications go to history.",
     "Cisza": "Quiet",

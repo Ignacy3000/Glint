@@ -48,6 +48,9 @@ pub struct Settings {
     pub lang: String,
     /// wejście Flint Studio przy starcie i po aktualizacji
     pub splash: bool,
+    /// dźwięki interfejsu (najechanie, kliknięcie, przełączniki) – jak w Ferrnote
+    pub ui_sounds: bool,
+    pub ui_volume: f32,
 }
 
 impl Default for Settings {
@@ -79,6 +82,8 @@ impl Default for Settings {
             auto_update: true,
             lang: String::new(),
             splash: true,
+            ui_sounds: true,
+            ui_volume: 0.4,
         }
     }
 }
@@ -88,6 +93,7 @@ impl Settings {
         self.duration = self.duration.clamp(2, 60);
         self.opacity = self.opacity.clamp(0.45, 1.0);
         self.volume = self.volume.clamp(0.0, 1.0);
+        self.ui_volume = self.ui_volume.clamp(0.0, 1.0);
         self.group_from = self.group_from.clamp(2, 6);
         self.history_limit = self.history_limit.clamp(20, 2000);
         if !["br", "tr", "bl", "tl"].contains(&self.corner.as_str()) {
