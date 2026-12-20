@@ -46,6 +46,8 @@ pub struct Settings {
     pub auto_update: bool,
     /// język: "pl" albo "en" (pusty – wybierze okno ustawień według systemu)
     pub lang: String,
+    /// wejście Flint Studio przy starcie i po aktualizacji
+    pub splash: bool,
 }
 
 impl Default for Settings {
@@ -76,6 +78,7 @@ impl Default for Settings {
             reduce_motion: false,
             auto_update: true,
             lang: String::new(),
+            splash: true,
         }
     }
 }

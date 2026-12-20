@@ -206,6 +206,12 @@
     "Księżniczka": "Princess",
     "Złoto": "Gold",
 
+    // wejście Flint Studio
+    "Zaktualizowano do {v}": "Updated to {v}",
+    "Ekran startowy Flint Studio": "Flint Studio intro",
+    "Przy starcie Glinta i po aktualizacji, z dźwiękiem": "When Glint starts and after an update, with a sound",
+    "Pokaż": "Show",
+
     // karty powiadomień
     "teraz": "now",
     "{m} min temu": "{m} min ago",

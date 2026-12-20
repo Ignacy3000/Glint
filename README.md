@@ -17,6 +17,7 @@ Własne, szklane powiadomienia dla Windowsa. Glint wyłapuje powiadomienia z Wha
 | **Nie przeszkadzać** | Ręcznie, w stałych godzinach (np. 22:00–7:00) i automatycznie podczas gry albo filmu na pełnym ekranie |
 | **Historia** | Ostatnie powiadomienia z wyszukiwaniem i filtrem po aplikacji, także te z czasu ciszy |
 | **Prywatność** | Opcja ukrycia treści wiadomości |
+| **Wejście Flint Studio** | Przy starcie Glinta i po aktualizacji w rogu ekranu pojawia się klejnot Flint Studio z krótkim dźwiękiem (jak w Ferrnote). Klik pomija, wyłącznik w Ogólne |
 | **Język** | Polski albo angielski (Ogólne → Język · Language), także menu w zasobniku i testowe powiadomienia |
 
 Glint działa w zasobniku obok zegara. Lewy klik otwiera ustawienia, prawy klik pokazuje menu z ciszą i testowym powiadomieniem.

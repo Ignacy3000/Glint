@@ -43,6 +43,8 @@ pub struct AppState {
     hist: Mutex<Vec<Notice>>,
     hist_path: PathBuf,
     sounds_dir: PathBuf,
+    /// dźwięk wejścia Flint Studio
+    intro_sound: PathBuf,
     audio: Mutex<Sender<audio::Play>>,
     /// stan dostępu do powiadomień: allowed / denied / unspecified / error: …
     access: Mutex<String>,
@@ -416,6 +418,42 @@ fn update_install(app: AppHandle) {
     std::thread::spawn(move || run_update_install(&app));
 }
 
+// ───────────────────────── wejście Flint Studio ─────────────────────────
+
+#[derive(Serialize, Clone)]
+struct Splash {
+    version: &'static str,
+    updated: bool,
+}
+
+/// Pokazuje wejście Flint Studio w okienku (z dźwiękiem). `force` – podgląd z ustawień.
+fn show_splash(app: &AppHandle, updated: bool, force: bool) {
+    let st = app.state::<AppState>();
+    let s = st.db.lock().unwrap().settings.clone();
+    if !force && (!s.splash || quiet_now(&s)) {
+        return;
+    }
+    // okienko musi być gotowe (przy starcie ładuje się chwilę)
+    for _ in 0..100 {
+        if st.toast_ready.load(Ordering::SeqCst) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if !st.toast_ready.load(Ordering::SeqCst) {
+        return;
+    }
+    if s.sound {
+        st.play(st.intro_sound.clone(), s.volume);
+    }
+    let _ = app.emit_to("toast", "splash", Splash { version: VERSION, updated });
+}
+
+#[tauri::command]
+fn preview_splash(app: AppHandle) {
+    std::thread::spawn(move || show_splash(&app, false, true));
+}
+
 // ───────────────────────── przykładowe powiadomienia ─────────────────────────
 
 const SAMPLES: &[(&str, &str, &str, &str)] = &[
@@ -737,6 +775,8 @@ pub fn run() {
                 }
             }
             db.sounds.sort_by_key(|s| !s.builtin);
+            let intro_sound = sounds_dir.join("_flint-studio.wav");
+            fs::write(&intro_sound, include_bytes!("../sounds/flint.wav"))?;
             db.apps.retain(|a| !a.aumid.starts_with("glint.test."));
             let hist: Vec<Notice> = load_json(&hist_path);
             let dnd = db.settings.dnd;
@@ -748,6 +788,7 @@ pub fn run() {
                 hist: Mutex::new(hist),
                 hist_path,
                 sounds_dir,
+                intro_sound,
                 audio: Mutex::new(audio::spawn()),
                 access: Mutex::new(if cfg!(windows) { "unspecified".into() } else { "error: Glint działa tylko na Windowsie".into() }),
                 toast_ready: AtomicBool::new(false),
@@ -841,6 +882,15 @@ pub fn run() {
             updater::cleanup();
             update_worker(handle.clone());
 
+            let updated = std::env::args().any(|a| a == "--updated");
+            {
+                let h = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(700));
+                    show_splash(&h, updated, false);
+                });
+            }
+
             let start_hidden = std::env::args().any(|a| a == "--hidden");
             if !start_hidden || first_run {
                 show_main(&handle);
@@ -872,6 +922,7 @@ pub fn run() {
             toast_layout,
             open_windows_settings,
             open_url,
+            preview_splash,
             update_status,
             update_check,
             update_install,

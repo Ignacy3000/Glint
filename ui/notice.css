@@ -124,3 +124,19 @@
 .calm .gn, .calm .gb-layers i, .calm .gb-list { transition: none; }
 @keyframes g-fade { from { opacity: 0; } }
 @keyframes g-fade-out { to { opacity: 0; } }
+
+/* ───────── wejście Flint Studio (jak w Ferrnote) ───────── */
+.fs-card { position: relative; width: var(--w); box-sizing: border-box; padding: 26px 20px 22px; border-radius: 22px; overflow: hidden; cursor: pointer; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 40%, rgba(42, 15, 51, min(1, calc(var(--op) + .15))), rgba(13, 7, 17, min(1, calc(var(--op) + .12))) 70%);
+  border: 1px solid rgba(236, 72, 153, .22); box-shadow: 0 22px 50px -20px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .1);
+  transition: opacity .6s ease, transform .6s var(--smooth), filter .6s; }
+.fs-card.out { opacity: 0; transform: scale(.96); filter: blur(6px); pointer-events: none; }
+.fs-glow { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; top: -20%; background: radial-gradient(circle, rgba(236, 72, 153, .35), rgba(124, 58, 237, .15) 45%, transparent 70%); animation: fsGlow 1.4s ease-in-out both; pointer-events: none; }
+.fs-in { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; animation: fsIn .9s cubic-bezier(.34, 1.56, .64, 1) both; }
+.fs-in img { width: 72px; height: 72px; border-radius: 20px; box-shadow: 0 0 40px rgba(236, 72, 153, .55), 0 0 90px rgba(124, 58, 237, .35); animation: fsGlow 1.4s ease-in-out both; }
+.fs-in b { font: 800 21px var(--display); color: #fff; letter-spacing: .01em; }
+.fs-in small { font: 600 11.5px var(--display); color: rgba(255, 255, 255, .55); letter-spacing: .3em; text-transform: uppercase; text-align: center; }
+@keyframes fsIn { from { opacity: 0; transform: scale(.7) translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes fsGlow { 0% { filter: brightness(.6); } 55% { filter: brightness(1.35); } 100% { filter: brightness(1); } }
+.fs-upd { font: 650 12.5px var(--display); font-style: normal; color: #f9a8d4; padding: 4px 12px; border-radius: 999px; background: rgba(236, 72, 153, .14); border: 1px solid rgba(236, 72, 153, .3); }
+.calm .fs-in, .calm .fs-in img, .calm .fs-glow { animation: g-fade .3s linear both; }

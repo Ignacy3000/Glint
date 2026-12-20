@@ -416,6 +416,7 @@ function flintCard() {
     <div class="flint-apps">
       ${FLINT_APPS.map((a) => `<div class="flint-app" style="--a:${a.a}"><img src="${a.ico}" alt=""><div><b>${a.name}</b><small>${L(a.desc)}</small></div><button class="btn sm" data-url="${esc(a.url)}">${ICO.download}${L("Pobierz")}</button></div>`).join("")}
     </div>
+    ${row(L("Ekran startowy Flint Studio"), L("Przy starcie Glinta i po aktualizacji, z dźwiękiem"), `<div class="ctl-pair"><button class="btn sm" id="splashTry">${ICO.play}${L("Pokaż")}</button>${sw("splash", S.splash)}</div>`)}
     <div class="foot-btns"><button class="btn ghost" data-url="https://github.com/Ignacy3000">${ICO.ext}${L("Wszystkie aplikacje")}</button></div>
   </div>`;
 }
@@ -651,6 +652,7 @@ document.addEventListener("click", async (e) => {
   if (ho) { const n = hist.find((x) => x.key === ho.dataset.hopen); if (n) { api("open_notice", { aumid: n.aumid, wid: 0 }); } return; }
   if (t.closest("#histClear")) { await api("clear_history"); snack(L("Historia wyczyszczona")); return; }
   if (t.closest("#quit")) { api("quit_app"); return; }
+  if (t.closest("#splashTry")) { api("preview_splash"); return; }
   if (t.closest("#updCheck")) { api("update_check"); return; }
   if (t.closest("#updInstall")) { api("update_install"); return; }
   // podgląd w Wyglądzie: paczkę można rozwinąć

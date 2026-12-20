@@ -193,3 +193,5 @@ body.calm .stagger > *, body.calm .view.enter { animation: none; }
 .flint-app b { display: block; font: 700 14.5px var(--display); }
 .flint-app small { color: var(--muted); font-size: 12.5px; }
 svg.inl { width: 16px; height: 16px; vertical-align: -3px; color: var(--muted); }
+.ctl-pair { display: flex; align-items: center; gap: 12px; }
+.flint-card .row { position: relative; margin-top: 10px; }
