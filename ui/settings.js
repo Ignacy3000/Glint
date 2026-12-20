@@ -416,7 +416,7 @@ function flintCard() {
     <div class="flint-apps">
       ${FLINT_APPS.map((a) => `<div class="flint-app" style="--a:${a.a}"><img src="${a.ico}" alt=""><div><b>${a.name}</b><small>${L(a.desc)}</small></div><button class="btn sm" data-url="${esc(a.url)}">${ICO.download}${L("Pobierz")}</button></div>`).join("")}
     </div>
-    ${row(L("Ekran startowy Flint Studio"), L("Przy starcie Glinta i po aktualizacji, z dźwiękiem"), `<div class="ctl-pair"><button class="btn sm" id="splashTry">${ICO.play}${L("Pokaż")}</button>${sw("splash", S.splash)}</div>`)}
+    ${row(L("Ekran startowy Flint Studio"), L("Przy każdym otwarciu okna, z dźwiękiem (po aktualizacji z numerem wersji)"), `<div class="ctl-pair"><button class="btn sm" id="splashTry">${ICO.play}${L("Pokaż")}</button>${sw("splash", S.splash)}</div>`)}
     <div class="foot-btns"><button class="btn ghost" data-url="https://github.com/Ignacy3000">${ICO.ext}${L("Wszystkie aplikacje")}</button></div>
   </div>`;
 }
@@ -473,6 +473,25 @@ function verLabel() {
   v.innerHTML = upd.stage === "available" ? `Glint ${esc(version)} · <a href="#" id="verUpd">${L("aktualizacja {v}", { v: esc(upd.version) })}</a>` : `Glint ${esc(version)}`;
   const a = $("#verUpd");
   if (a) a.onclick = (e) => { e.preventDefault(); go("general"); };
+}
+
+// ───────── wejście Flint Studio (jak w Ferrnote) ─────────
+function flintSplash(p) {
+  if (!p) return;
+  $$(".flint-splash").forEach((el) => el.remove());
+  const el = document.createElement("div");
+  el.className = "flint-splash";
+  el.innerHTML = `<div class="fs-in"><img src="flint/flint.svg" alt=""><b>Flint Studio</b><small translate="no">Glint</small>${p.updated ? `<em class="fs-upd">✨ ${L("Zaktualizowano do {v}", { v: esc(p.version) })}</em>` : ""}</div>`;
+  let gone = false;
+  const close = () => {
+    if (gone) return;
+    gone = true;
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 650);
+  };
+  el.addEventListener("click", close);
+  document.body.appendChild(el);
+  setTimeout(close, p.updated ? 2600 : 1250);
 }
 
 /** zmiana języka: całe okno od nowa */
@@ -652,7 +671,7 @@ document.addEventListener("click", async (e) => {
   if (ho) { const n = hist.find((x) => x.key === ho.dataset.hopen); if (n) { api("open_notice", { aumid: n.aumid, wid: 0 }); } return; }
   if (t.closest("#histClear")) { await api("clear_history"); snack(L("Historia wyczyszczona")); return; }
   if (t.closest("#quit")) { api("quit_app"); return; }
-  if (t.closest("#splashTry")) { api("preview_splash"); return; }
+  if (t.closest("#splashTry")) { flintSplash(await api("preview_splash")); return; }
   if (t.closest("#updCheck")) { api("update_check"); return; }
   if (t.closest("#updInstall")) { api("update_install"); return; }
   // podgląd w Wyglądzie: paczkę można rozwinąć
@@ -670,6 +689,8 @@ window.addEventListener("resize", () => { segs(); movePill(); });
   chrome();
   render(true);
   status();
+  api("splash_on_load").then(flintSplash).catch(() => {});
+  T.event.listen("splash", (e) => flintSplash(e.payload));
   T.event.listen("access", (e) => { access = e.payload; status(); if (view === "start") render(); });
   T.event.listen("apps-changed", async () => {
     const st = await api("get_state");

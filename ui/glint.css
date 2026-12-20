@@ -195,3 +195,15 @@ body.calm .stagger > *, body.calm .view.enter { animation: none; }
 svg.inl { width: 16px; height: 16px; vertical-align: -3px; color: var(--muted); }
 .ctl-pair { display: flex; align-items: center; gap: 12px; }
 .flint-card .row { position: relative; margin-top: 10px; }
+
+/* ───────── wejście Flint Studio (jak w Ferrnote) ───────── */
+.flint-splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; cursor: pointer; background: radial-gradient(circle at 50% 45%, #2a0f33, #0d0711 60%); transition: opacity .6s ease, visibility .6s; }
+.flint-splash.out { opacity: 0; visibility: hidden; }
+.fs-in { display: flex; flex-direction: column; align-items: center; gap: 14px; animation: fsIn .9s cubic-bezier(.34, 1.56, .64, 1) both; }
+.fs-in img { width: 112px; height: 112px; border-radius: 28px; box-shadow: 0 0 60px rgba(236, 72, 153, .55), 0 0 120px rgba(124, 58, 237, .35); animation: fsGlow 1.4s ease-in-out both; }
+.fs-in b { font: 800 26px var(--display); color: #fff; letter-spacing: .01em; }
+.fs-in small { font: 600 13px var(--display); color: rgba(255, 255, 255, .55); letter-spacing: .3em; text-transform: uppercase; }
+.fs-upd { margin-top: 6px; font: 650 13.5px var(--display); font-style: normal; color: #f9a8d4; padding: 6px 14px; border-radius: 999px; background: rgba(236, 72, 153, .14); border: 1px solid rgba(236, 72, 153, .3); }
+@keyframes fsIn { from { opacity: 0; transform: scale(.7) translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes fsGlow { 0% { filter: brightness(.6); } 55% { filter: brightness(1.35); } 100% { filter: brightness(1); } }
+body.calm .fs-in, body.calm .fs-in img { animation: none; }

@@ -50,6 +50,10 @@ pub struct AppState {
     access: Mutex<String>,
     /// okienko powiadomień już się załadowało i słucha zdarzeń
     toast_ready: AtomicBool,
+    /// okno ustawień się załadowało
+    main_ready: AtomicBool,
+    /// Glint właśnie się zaktualizował
+    updated_pending: AtomicBool,
     /// powiadomienia, które przyszły, zanim okienko było gotowe
     pending: Mutex<Vec<Notice>>,
     dnd_item: Mutex<Option<CheckMenuItem<Wry>>>,
@@ -230,9 +234,16 @@ fn show_no_activate(w: &tauri::WebviewWindow) {
 
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
+        let was_visible = w.is_visible().unwrap_or(false);
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        // otwarcie schowanego okna zaczyna się od wejścia Flint Studio (jak w Ferrnote)
+        if !was_visible && app.state::<AppState>().main_ready.load(Ordering::SeqCst) {
+            if let Some(p) = splash_payload(app, false) {
+                let _ = app.emit_to("main", "splash", p);
+            }
+        }
     }
 }
 
@@ -426,32 +437,34 @@ struct Splash {
     updated: bool,
 }
 
-/// Pokazuje wejście Flint Studio w okienku (z dźwiękiem). `force` – podgląd z ustawień.
-fn show_splash(app: &AppHandle, updated: bool, force: bool) {
+/// Dane wejścia Flint Studio przy otwieraniu okna (z dźwiękiem). `force` – podgląd z ustawień.
+fn splash_payload(app: &AppHandle, force: bool) -> Option<Splash> {
     let st = app.state::<AppState>();
     let s = st.db.lock().unwrap().settings.clone();
-    if !force && (!s.splash || quiet_now(&s)) {
-        return;
+    if !force && !s.splash {
+        return None;
     }
-    // okienko musi być gotowe (przy starcie ładuje się chwilę)
-    for _ in 0..100 {
-        if st.toast_ready.load(Ordering::SeqCst) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    if !st.toast_ready.load(Ordering::SeqCst) {
-        return;
-    }
+    let updated = !force && st.updated_pending.swap(false, Ordering::SeqCst);
     if s.sound {
         st.play(st.intro_sound.clone(), s.volume);
     }
-    let _ = app.emit_to("toast", "splash", Splash { version: VERSION, updated });
+    Some(Splash { version: VERSION, updated })
+}
+
+/// Okno ustawień się załadowało – jeśli jest widoczne, zaczyna od wejścia.
+#[tauri::command]
+fn splash_on_load(app: AppHandle, window: tauri::WebviewWindow) -> Option<Splash> {
+    app.state::<AppState>().main_ready.store(true, Ordering::SeqCst);
+    if window.is_visible().unwrap_or(false) {
+        splash_payload(&app, false)
+    } else {
+        None
+    }
 }
 
 #[tauri::command]
-fn preview_splash(app: AppHandle) {
-    std::thread::spawn(move || show_splash(&app, false, true));
+fn preview_splash(app: AppHandle) -> Option<Splash> {
+    splash_payload(&app, true)
 }
 
 // ───────────────────────── przykładowe powiadomienia ─────────────────────────
@@ -792,6 +805,8 @@ pub fn run() {
                 audio: Mutex::new(audio::spawn()),
                 access: Mutex::new(if cfg!(windows) { "unspecified".into() } else { "error: Glint działa tylko na Windowsie".into() }),
                 toast_ready: AtomicBool::new(false),
+                main_ready: AtomicBool::new(false),
+                updated_pending: AtomicBool::new(false),
                 pending: Mutex::new(Vec::new()),
                 dnd_item: Mutex::new(None),
                 tray_items: Mutex::new(Vec::new()),
@@ -882,13 +897,9 @@ pub fn run() {
             updater::cleanup();
             update_worker(handle.clone());
 
-            let updated = std::env::args().any(|a| a == "--updated");
-            {
-                let h = handle.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(700));
-                    show_splash(&h, updated, false);
-                });
+            if std::env::args().any(|a| a == "--updated") {
+                // „Zaktualizowano do …” pokaże się przy najbliższym otwarciu okna
+                app.state::<AppState>().updated_pending.store(true, Ordering::SeqCst);
             }
 
             let start_hidden = std::env::args().any(|a| a == "--hidden");
@@ -923,6 +934,7 @@ pub fn run() {
             open_windows_settings,
             open_url,
             preview_splash,
+            splash_on_load,
             update_status,
             update_check,
             update_install,

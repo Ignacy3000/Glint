@@ -209,7 +209,7 @@
     // wejście Flint Studio
     "Zaktualizowano do {v}": "Updated to {v}",
     "Ekran startowy Flint Studio": "Flint Studio intro",
-    "Przy starcie Glinta i po aktualizacji, z dźwiękiem": "When Glint starts and after an update, with a sound",
+    "Przy każdym otwarciu okna, z dźwiękiem (po aktualizacji z numerem wersji)": "Every time the window opens, with a sound (with the version number after an update)",
     "Pokaż": "Show",
 
     // karty powiadomień

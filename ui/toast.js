@@ -66,7 +66,7 @@ function render(fresh) {
 
   if (want !== mode) {
     // zmiana trybu: stare znika, nowe płynnie się pojawia
-    [...stack.children].forEach((el) => { if (!el.classList.contains("g-leave") && !el.classList.contains("fs-card")) leave(el); });
+    [...stack.children].forEach((el) => { if (!el.classList.contains("g-leave")) leave(el); });
     mode = want;
     if (want === "none") { open = false; return; }
     if (want === "cards") open = false;
@@ -186,31 +186,10 @@ stack.addEventListener("mouseleave", () => {
   stack.querySelectorAll(".gb").forEach((el) => el.classList.remove("paused"));
 });
 
-// ───────── wejście Flint Studio ─────────
-function splash(p) {
-  const L = window.GlintI18n ? window.GlintI18n.L : (x) => x;
-  stack.querySelectorAll(".fs-card").forEach((el) => el.remove());
-  const el = document.createElement("div");
-  el.className = "fs-card";
-  el.innerHTML = `<div class="fs-glow"></div><div class="fs-in"><img src="flint/flint.svg" alt=""><b>Flint Studio</b><small>Glint</small>${p.updated ? `<em class="fs-upd">✨ ${L("Zaktualizowano do {v}", { v: p.version })}</em>` : ""}</div>`;
-  let gone = false;
-  const close = () => {
-    if (gone) return;
-    gone = true;
-    el.classList.add("out");
-    setTimeout(() => { el.remove(); layout(); }, 650);
-  };
-  el.addEventListener("click", close);
-  stack.appendChild(el);
-  layout();
-  setTimeout(close, p.updated ? 2600 : 1300);
-}
-
 // ───────── start ─────────
 (async () => {
   T.event.listen("settings-changed", (e) => { applySettings(e.payload); if (items.length) { stack.innerHTML = ""; mode = "none"; render(); } });
   T.event.listen("notice", (e) => add(e.payload));
-  T.event.listen("splash", (e) => splash(e.payload));
   try {
     const h = await api("toast_hello");
     applySettings(h.settings);
